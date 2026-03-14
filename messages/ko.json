@@ -1,0 +1,68 @@
+{
+  "nav": {
+    "home": "홈",
+    "people": "사람들",
+    "settings": "설정"
+  },
+  "dashboard": {
+    "title": "다시 오셨군요",
+    "subtitle": "최근 대화와 AI 제안을 확인하세요.",
+    "recentConversations": "최근 대화",
+    "aiSuggestions": "AI 제안",
+    "newConversation": "새 대화"
+  },
+  "people": {
+    "title": "사람들",
+    "subtitle": "대화 상대를 관리하고 기록을 확인하세요."
+  },
+  "settings": {
+    "title": "설정",
+    "subtitle": "앱 설정과 데이터를 관리하세요.",
+    "aiSettings": "AI 설정",
+    "aiSettingsDesc": "앱의 AI 기능을 구성합니다.",
+    "apiKeyRequired": "API 키가 필요합니다",
+    "apiKeyDesc": "AI 기능을 활성화하려면 Gemini API 키가 필요합니다.",
+    "apiKeyStep1": "Google AI Studio에서 API 키를 생성하세요.",
+    "apiKeyStep2": "프로젝트 루트에 .env.local 파일을 생성합니다.",
+    "apiKeyStep3": "다음 줄을 파일에 추가하고 YOUR_API_KEY_HERE를 키로 교체하세요：",
+    "apiKeyRestart": "키를 추가한 후 개발 서버를 재시작해야 합니다.",
+    "dataManagement": "데이터 관리",
+    "dataManagementDesc": "대화 데이터를 내보내거나 가져옵니다. (출시 예정)",
+    "exportData": "데이터 내보내기",
+    "importData": "데이터 가져오기",
+    "privacy": "개인정보",
+    "privacyDesc": "데이터는 안전하게 저장되며 절대 공유되지 않습니다.",
+    "privacyText": "모든 대화 데이터는 개인정보를 고려하여 처리됩니다. API 키는 .env.local 파일에 로컬로 저장되며 버전 관리에 추적되지 않습니다."
+  },
+  "conversation": {
+    "summary": "요약",
+    "addTitle": "새 대화 기록",
+    "addDesc": "최근 대화의 세부 정보를 입력하세요.",
+    "with": "대화 상대",
+    "date": "날짜",
+    "pickDate": "날짜 선택",
+    "content": "무엇에 대해 이야기했나요?",
+    "contentPlaceholder": "우리는 이야기했습니다...",
+    "emotion": "전반적인 감정",
+    "emotionPlaceholder": "대화의 분위기를 선택하세요",
+    "positive": "긍정적",
+    "neutral": "중립적",
+    "negative": "부정적",
+    "tags": "태그",
+    "tagsPlaceholder": "여행, 업무, 취미",
+    "tagsDesc": "쉼표로 구분된 주제 목록.",
+    "save": "대화 저장",
+    "selectPerson": "사람 선택",
+    "savedTitle": "대화가 저장되었습니다 (시뮬레이션)",
+    "savedDesc": "실제 앱에서는 데이터베이스에 저장됩니다."
+  },
+  "ai": {
+    "title": "AI 주제 생성기",
+    "generate": "최근 대화에서 주제 제안",
+    "generating": "생성 중...",
+    "placeholder": "버튼을 클릭하여 대화 아이디어를 생성하세요.",
+    "error": "오류가 발생했습니다",
+    "missingKey": "Gemini API 키가 없습니다. AI 기능을 활성화하려면 설정 페이지에서 추가하세요."
+  },
+  "language": "언어"
+}

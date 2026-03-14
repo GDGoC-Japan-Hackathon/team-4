@@ -13,36 +13,26 @@ import {
 } from '@/components/ui/sidebar';
 import { Separator } from './ui/separator';
 import { Button } from './ui/button';
+import { useTranslations } from 'next-intl';
 
 export default function AppSidebar() {
   const pathname = usePathname();
+  const t = useTranslations('nav');
 
   const menuItems = [
-    {
-      href: '/dashboard',
-      label: 'Home',
-      icon: Home,
-    },
-    {
-      href: '/people',
-      label: 'People',
-      icon: Users,
-    },
-    {
-      href: '/settings',
-      label: 'Settings',
-      icon: Settings,
-    },
+    { href: '/dashboard', label: t('home'), icon: Home },
+    { href: '/people', label: t('people'), icon: Users },
+    { href: '/settings', label: t('settings'), icon: Settings },
   ];
 
   return (
     <>
       <SidebarHeader>
         <div className="inline-flex items-center gap-2">
-            <BotMessageSquare className="h-6 w-6 text-primary" />
-            <span className="font-headline text-lg font-semibold text-sidebar-foreground">
-                Recall & Connect
-            </span>
+          <BotMessageSquare className="h-6 w-6 text-primary" />
+          <span className="font-headline text-lg font-semibold text-sidebar-foreground">
+            Recall & Connect
+          </span>
         </div>
       </SidebarHeader>
       <SidebarContent>
@@ -54,7 +44,7 @@ export default function AppSidebar() {
                 className="h-10 w-full justify-start"
                 asChild
               >
-                <Link href={item.href} >
+                <Link href={item.href}>
                   <item.icon className="mr-2 h-5 w-5" />
                   {item.label}
                 </Link>
@@ -64,9 +54,9 @@ export default function AppSidebar() {
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
-        <Separator className='my-2 bg-sidebar-border' />
-        <div className='p-2 text-sm text-sidebar-foreground/70'>
-            <p>&copy; 2024 Recall & Connect</p>
+        <Separator className="my-2 bg-sidebar-border" />
+        <div className="p-2 text-sm text-sidebar-foreground/70">
+          <p>&copy; 2024 Recall & Connect</p>
         </div>
       </SidebarFooter>
     </>

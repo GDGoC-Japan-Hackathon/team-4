@@ -3,17 +3,17 @@ import { people } from '@/lib/data';
 import { Card, CardContent } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ArrowRight } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
 
-export default function PeoplePage() {
+export default async function PeoplePage() {
+  const t = await getTranslations('people');
   return (
     <div className="container mx-auto max-w-5xl">
       <div className="mb-8">
         <h1 className="font-headline text-3xl font-bold tracking-tight md:text-4xl">
-          People
+          {t('title')}
         </h1>
-        <p className="mt-2 text-muted-foreground">
-          Manage your conversation partners and view your history.
-        </p>
+        <p className="mt-2 text-muted-foreground">{t('subtitle')}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -1,0 +1,68 @@
+{
+  "nav": {
+    "home": "ホーム",
+    "people": "人物",
+    "settings": "設定"
+  },
+  "dashboard": {
+    "title": "おかえりなさい",
+    "subtitle": "最近の会話とAI提案を表示しています。",
+    "recentConversations": "最近の会話",
+    "aiSuggestions": "AI提案",
+    "newConversation": "新しい会話"
+  },
+  "people": {
+    "title": "人物",
+    "subtitle": "会話相手を管理し、履歴を確認します。"
+  },
+  "settings": {
+    "title": "設定",
+    "subtitle": "アプリの設定とデータを管理します。",
+    "aiSettings": "AI設定",
+    "aiSettingsDesc": "アプリのAI機能を設定します。",
+    "apiKeyRequired": "APIキーが必要です",
+    "apiKeyDesc": "AI機能を有効にするには、Gemini APIキーが必要です。",
+    "apiKeyStep1": "Google AI Studioでキーを作成してください。",
+    "apiKeyStep2": "プロジェクトルートに .env.local ファイルを作成します。",
+    "apiKeyStep3": "以下の行を追加し、YOUR_API_KEY_HERE をキーに置き換えます：",
+    "apiKeyRestart": "キーを追加後、開発サーバーを再起動してください。",
+    "dataManagement": "データ管理",
+    "dataManagementDesc": "会話データのエクスポート・インポート（近日公開）",
+    "exportData": "データをエクスポート",
+    "importData": "データをインポート",
+    "privacy": "プライバシー",
+    "privacyDesc": "データは安全に保存され、共有されることはありません。",
+    "privacyText": "すべての会話データはプライバシーを考慮して処理されます。APIキーは .env.local ファイルにローカルに保存され、バージョン管理には含まれません。"
+  },
+  "conversation": {
+    "summary": "要約",
+    "addTitle": "新しい会話を記録",
+    "addDesc": "最近の会話の詳細を入力してください。",
+    "with": "会話相手",
+    "date": "日付",
+    "pickDate": "日付を選択",
+    "content": "何について話しましたか？",
+    "contentPlaceholder": "話した内容...",
+    "emotion": "全体的な感情",
+    "emotionPlaceholder": "会話のムードを選択",
+    "positive": "ポジティブ",
+    "neutral": "ニュートラル",
+    "negative": "ネガティブ",
+    "tags": "タグ",
+    "tagsPlaceholder": "旅行, 仕事, 趣味",
+    "tagsDesc": "カンマ区切りのトピック一覧。",
+    "save": "会話を保存",
+    "selectPerson": "人物を選択",
+    "savedTitle": "会話を保存しました（シミュレーション）",
+    "savedDesc": "実際のアプリではデータベースに保存されます。"
+  },
+  "ai": {
+    "title": "AIトピックジェネレーター",
+    "generate": "最近の会話からトピックを提案",
+    "generating": "生成中...",
+    "placeholder": "ボタンをクリックして会話のアイデアを生成します。",
+    "error": "エラーが発生しました",
+    "missingKey": "Gemini APIキーがありません。AI機能を有効にするには設定ページで追加してください。"
+  },
+  "language": "言語"
+}
