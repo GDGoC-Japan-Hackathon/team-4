@@ -69,7 +69,11 @@ export default function TopicSuggestionsCard({
     );
 
     if (result.error) {
-      setError(result.error);
+      if (result.error.includes('API key')) {
+        setError('Missing Gemini API key. Please add it in the Settings page to enable AI features.');
+      } else {
+        setError(result.error);
+      }
     } else if (result.suggestions) {
       setSuggestions(result.suggestions);
     }
