@@ -1,4 +1,6 @@
-# Firebase Studio
+# team-4
+
+ハッカソンチーム: チーム4
 
 This is a NextJS starter in Firebase Studio.
 
