@@ -1,14 +1,6 @@
 'use server';
-/**
- * @fileOverview This file implements a Genkit flow to analyze past conversations
- * with a specific person and suggest relevant topics for future discussions.
- *
- * - generateTopicSuggestions - A function that generates topic suggestions.
- * - GenerateTopicSuggestionsInput - The input type for the generateTopicSuggestions function.
- * - GenerateTopicSuggestionsOutput - The return type for the generateTopicSuggestions function.
- */
 
-import { ai } from '@/ai/genkit';
+import { createAi } from '@/ai/genkit';
 import { z } from 'genkit';
 
 const GenerateTopicSuggestionsInputSchema = z.object({
@@ -35,15 +27,17 @@ const GenerateTopicSuggestionsOutputSchema = z.object({
 });
 export type GenerateTopicSuggestionsOutput = z.infer<typeof GenerateTopicSuggestionsOutputSchema>;
 
-export async function generateTopicSuggestions(input: GenerateTopicSuggestionsInput): Promise<GenerateTopicSuggestionsOutput> {
-  return generateTopicSuggestionsFlow(input);
-}
+export async function generateTopicSuggestions(
+  input: GenerateTopicSuggestionsInput,
+  apiKey?: string
+): Promise<GenerateTopicSuggestionsOutput> {
+  const ai = createAi(apiKey);
 
-const topicSuggestionPrompt = ai.definePrompt({
-  name: 'topicSuggestionPrompt',
-  input: { schema: GenerateTopicSuggestionsInputSchema },
-  output: { schema: GenerateTopicSuggestionsOutputSchema },
-  prompt: `You are an expert conversation analyst and social coach. Your goal is to help a user maintain engaging and personalized conversations with others.
+  const topicSuggestionPrompt = ai.definePrompt({
+    name: 'topicSuggestionPrompt',
+    input: { schema: GenerateTopicSuggestionsInputSchema },
+    output: { schema: GenerateTopicSuggestionsOutputSchema },
+    prompt: `You are an expert conversation analyst and social coach. Your goal is to help a user maintain engaging and personalized conversations with others.
 
 Analyze the provided past conversation history with '{{{personName}}}' and the current date '{{{currentDate}}}'. Based on this analysis, propose relevant and personalized topics for the user's next discussion with '{{{personName}}}'.
 
@@ -64,16 +58,19 @@ Sentiment: {{{sentiment}}}
 {{/each}}
 
 Based on this, provide 3-5 distinct and thoughtful conversation topic suggestions. Each suggestion should include a 'topic' (the phrase or question) and a 'reason' explaining the rationale behind it.`,
-});
+  });
 
-const generateTopicSuggestionsFlow = ai.defineFlow(
-  {
-    name: 'generateTopicSuggestionsFlow',
-    inputSchema: GenerateTopicSuggestionsInputSchema,
-    outputSchema: GenerateTopicSuggestionsOutputSchema,
-  },
-  async (input) => {
-    const { output } = await topicSuggestionPrompt(input);
-    return output!;
-  }
-);
+  const flow = ai.defineFlow(
+    {
+      name: 'generateTopicSuggestionsFlow',
+      inputSchema: GenerateTopicSuggestionsInputSchema,
+      outputSchema: GenerateTopicSuggestionsOutputSchema,
+    },
+    async (input) => {
+      const { output } = await topicSuggestionPrompt(input);
+      return output!;
+    }
+  );
+
+  return flow(input);
+}
