@@ -1,3 +1,34 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "person-1",
+      "description": "Portrait of a smiling woman",
+      "imageUrl": "https://picsum.photos/seed/person-1/200/200",
+      "imageHint": "woman portrait"
+    },
+    {
+      "id": "person-2",
+      "description": "Portrait of a man with glasses",
+      "imageUrl": "https://picsum.photos/seed/person-2/200/200",
+      "imageHint": "man portrait"
+    },
+    {
+      "id": "person-3",
+      "description": "Portrait of a person outdoors",
+      "imageUrl": "https://picsum.photos/seed/person-3/200/200",
+      "imageHint": "person outdoors"
+    },
+    {
+      "id": "person-4",
+      "description": "Black and white portrait of a woman",
+      "imageUrl": "https://picsum.photos/seed/person-4/200/200",
+      "imageHint": "woman portrait monochrome"
+    },
+    {
+      "id": "person-5",
+      "description": "Man in a coffee shop",
+      "imageUrl": "https://picsum.photos/seed/person-5/200/200",
+      "imageHint": "man coffee"
+    }
+  ]
 }

@@ -1,0 +1,73 @@
+import type { Person, Conversation } from './types';
+
+export const people: Person[] = [
+  { id: '1', name: 'Alex Tanaka', avatarUrl: 'https://picsum.photos/seed/person-1/200/200' },
+  { id: '2', name: 'Ben Carter', avatarUrl: 'https://picsum.photos/seed/person-2/200/200' },
+  { id: '3', name: 'Chloe Davis', avatarUrl: 'https://picsum.photos/seed/person-3/200/200' },
+  { id: '4', name: 'Diana Miller', avatarUrl: 'https://picsum.photos/seed/person-4/200/200' },
+];
+
+export const conversations: Conversation[] = [
+  {
+    id: 'c1',
+    personId: '1',
+    date: '2024-07-15',
+    content: 'Had a great chat with Alex about our upcoming trip to Kyoto. We talked about which temples to visit and where to find the best ramen. Alex seemed really excited about the Gion district.',
+    summary: 'Discussed Kyoto trip planning, focusing on temples and food. Alex is excited about Gion.',
+    tags: ['travel', 'planning', 'Kyoto', 'food'],
+    emotion: 'positive',
+    sentiment: 'positive',
+    notes: 'Remember to look up that ramen shop Alex mentioned.',
+  },
+  {
+    id: 'c2',
+    personId: '2',
+    date: '2024-07-14',
+    content: 'Ben and I discussed the latest quarterly report. He had some concerns about the sales figures in the European market but was optimistic about the new marketing campaign. We agreed to touch base again next week.',
+    summary: 'Reviewed quarterly report. Ben expressed concern over EU sales but was positive about the new marketing push.',
+    tags: ['work', 'quarterly-report', 'sales', 'marketing'],
+    emotion: 'neutral',
+    sentiment: 'neutral',
+  },
+  {
+    id: 'c3',
+    personId: '3',
+    date: '2024-07-12',
+    content: 'Caught up with Chloe. She told me she finally finished her pottery class and showed me some pictures of her work. It was amazing! She also mentioned she is thinking of starting a new hobby, maybe painting.',
+    summary: 'Chloe finished her pottery class and is considering taking up painting next.',
+    tags: ['hobbies', 'pottery', 'art', 'catch-up'],
+    emotion: 'positive',
+    sentiment: 'positive',
+  },
+  {
+    id: 'c4',
+    personId: '1',
+    date: '2024-06-20',
+    content: 'Talked to Alex about the new sci-fi movie that just came out. We both loved it, especially the visual effects. We debated the ending for a while - I think it was a cliffhanger, but Alex has a different theory.',
+    summary: 'Both enjoyed the new sci-fi movie and debated its ending.',
+    tags: ['movies', 'sci-fi', 'entertainment'],
+    emotion: 'positive',
+    sentiment: 'positive',
+    notes: 'Alex\'s theory about the ending is interesting, worth thinking about.',
+  },
+  {
+    id: 'c5',
+    personId: '4',
+    date: '2024-05-30',
+    content: 'Had a coffee with Diana. She seems a bit stressed with her new project at work. She vented for a bit, which I think helped. I tried to offer some advice. She said she\'s been wanting to get back into hiking to de-stress.',
+    summary: 'Diana is stressed about a new work project and is considering hiking to relax.',
+    tags: ['work', 'stress', 'personal', 'coffee'],
+    emotion: 'negative',
+    sentiment: 'negative',
+  },
+    {
+    id: 'c6',
+    personId: '2',
+    date: '2024-06-10',
+    content: 'Quick call with Ben. We discussed the project timeline. He was concerned about a potential delay because of resource allocation. We decided to escalate the issue.',
+    summary: 'Ben is concerned about project delays due to resource issues.',
+    tags: ['work', 'project-management', 'timeline'],
+    emotion: 'neutral',
+    sentiment: 'neutral',
+  },
+];
