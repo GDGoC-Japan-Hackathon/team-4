@@ -18,7 +18,7 @@ export async function getApiKeyStatusAction(): Promise<boolean> {
   return !!cookieStore.get('gemini_api_key')?.value;
 }
 
-export async function generateTopicSuggestionsAction(person: Person, conversations: Conversation[]) {
+export async function generateTopicSuggestionsAction(person: Person, conversations: Conversation[], locale = 'ja') {
   const cookieStore = await cookies();
   const apiKey = cookieStore.get('gemini_api_key')?.value || process.env.GEMINI_API_KEY;
 
@@ -28,13 +28,16 @@ export async function generateTopicSuggestionsAction(person: Person, conversatio
 
   const ai = new GoogleGenAI({ apiKey });
 
+  const languageMap: Record<string, string> = { ja: '日本語', zh: '中文', ko: '한국어' };
+  const language = languageMap[locale] ?? '日本語';
+
   const conversationHistory = conversations.map(c =>
     `Date: ${c.date}\nSummary: ${c.summary}\nTopics: ${c.tags.join(', ')}\nSentiment: ${c.sentiment}`
   ).join('\n---\n');
 
   const prompt = `You are an expert conversation analyst and social coach.
 Analyze the past conversation history with "${person.name}" and suggest 3-5 personalized topics for the next conversation.
-For each suggestion, provide a topic phrase and a reason explaining why it is suggested.
+Respond entirely in ${language}. Both the topic and reason must be written in ${language}.
 
 Past conversations:
 ${conversationHistory}`;
