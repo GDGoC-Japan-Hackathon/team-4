@@ -1,35 +1,74 @@
 'use server';
 
-import { generateTopicSuggestions, type GenerateTopicSuggestionsInput } from '@/ai/flows/generate-topic-suggestions';
 import type { Conversation, Person } from '@/lib/types';
-import { z } from 'zod';
+import { cookies } from 'next/headers';
+import { GoogleGenAI, Type } from '@google/genai';
 
-const ActionError = z.object({
-    error: z.string(),
-});
+export async function saveApiKeyAction(key: string) {
+  const cookieStore = await cookies();
+  if (key) {
+    cookieStore.set('gemini_api_key', key, { path: '/', maxAge: 60 * 60 * 24 * 365, httpOnly: true, sameSite: 'lax' });
+  } else {
+    cookieStore.delete('gemini_api_key');
+  }
+}
+
+export async function getApiKeyStatusAction(): Promise<boolean> {
+  const cookieStore = await cookies();
+  return !!cookieStore.get('gemini_api_key')?.value;
+}
 
 export async function generateTopicSuggestionsAction(person: Person, conversations: Conversation[]) {
-    const input: GenerateTopicSuggestionsInput = {
-        personName: person.name,
-        pastConversations: conversations.map(c => ({
-            date: c.date,
-            summary: c.summary,
-            topics: c.tags,
-            sentiment: c.sentiment,
-        })),
-        currentDate: new Date().toISOString().split('T')[0],
-    };
+  const cookieStore = await cookies();
+  const apiKey = cookieStore.get('gemini_api_key')?.value || process.env.GEMINI_API_KEY;
 
-    try {
-        const suggestionsResult = await generateTopicSuggestions(input);
-    
-        if (suggestionsResult?.suggestions) {
-            return { suggestions: suggestionsResult.suggestions };
-        }
-        
-        return { error: 'Failed to generate topic suggestions.' };
-    } catch (e: any) {
-        console.error("Error in generateTopicSuggestionsAction: ", e);
-        return { error: e.message || 'An unexpected error occurred.' };
-    }
+  if (!apiKey) {
+    return { error: 'Missing API key. Please set your Gemini API key in Settings.' };
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
+
+  const conversationHistory = conversations.map(c =>
+    `Date: ${c.date}\nSummary: ${c.summary}\nTopics: ${c.tags.join(', ')}\nSentiment: ${c.sentiment}`
+  ).join('\n---\n');
+
+  const prompt = `You are an expert conversation analyst and social coach.
+Analyze the past conversation history with "${person.name}" and suggest 3-5 personalized topics for the next conversation.
+For each suggestion, provide a topic phrase and a reason explaining why it is suggested.
+
+Past conversations:
+${conversationHistory}`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-flash-preview',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            suggestions: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  topic: { type: Type.STRING },
+                  reason: { type: Type.STRING },
+                },
+                required: ['topic', 'reason'],
+              },
+            },
+          },
+          required: ['suggestions'],
+        },
+      },
+    });
+
+    const parsed = JSON.parse(response.text ?? '{}');
+    return { suggestions: parsed.suggestions ?? [] };
+  } catch (e: any) {
+    console.error('Error in generateTopicSuggestionsAction: ', e);
+    return { error: e.message || 'An unexpected error occurred.' };
+  }
 }
