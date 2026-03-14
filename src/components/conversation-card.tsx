@@ -12,9 +12,12 @@ import {
 } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { format, parseISO } from 'date-fns';
-import { MessageSquare, Smile, Meh, Frown } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { MessageSquare, Smile, Meh, Frown, Languages, Loader2 } from 'lucide-react';
+import { useTranslations, useLocale } from 'next-intl';
+import { useState } from 'react';
+import { translateTextAction } from '@/app/actions';
 
 const emotionIcons = {
   positive: <Smile className="h-4 w-4 text-green-500" />,
@@ -29,7 +32,27 @@ type ConversationCardProps = {
 
 export default function ConversationCard({ conversation, person }: ConversationCardProps) {
   const t = useTranslations('conversation');
+  const locale = useLocale();
   const formattedDate = format(parseISO(conversation.date), 'MMMM d, yyyy');
+  const [summary, setSummary] = useState(conversation.summary);
+  const [isTranslating, setIsTranslating] = useState(false);
+  const [translated, setTranslated] = useState(false);
+
+  const handleTranslate = async () => {
+    if (translated) {
+      setSummary(conversation.summary);
+      setTranslated(false);
+      return;
+    }
+    setIsTranslating(true);
+    const result = await translateTextAction(conversation.summary, locale);
+    if (result.text) {
+      setSummary(result.text);
+      setTranslated(true);
+    }
+    setIsTranslating(false);
+  };
+
   return (
     <Card className="hover:shadow-md transition-shadow">
       <CardHeader>
@@ -55,11 +78,26 @@ export default function ConversationCard({ conversation, person }: ConversationC
       </CardHeader>
       <CardContent>
         <div className="space-y-2">
-          <p className="font-semibold text-sm flex items-center gap-2">
-            <MessageSquare className="w-4 h-4 text-muted-foreground" />
-            {t('summary')}
-          </p>
-          <p className="text-muted-foreground">{conversation.summary}</p>
+          <div className="flex items-center justify-between">
+            <p className="font-semibold text-sm flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-muted-foreground" />
+              {t('summary')}
+            </p>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleTranslate}
+              disabled={isTranslating}
+              className="h-7 gap-1 text-xs text-muted-foreground"
+            >
+              {isTranslating
+                ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                : <Languages className="h-3.5 w-3.5" />
+              }
+              {translated ? t('showOriginal') : t('translate')}
+            </Button>
+          </div>
+          <p className="text-muted-foreground">{summary}</p>
         </div>
       </CardContent>
       <CardFooter>
