@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { generateTopicSuggestionsAction } from '@/app/actions';
 import type { Conversation, Person } from '@/lib/types';
 import { people, conversations } from '@/lib/data';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
 
 type TopicSuggestion = { topic: string; reason: string };
 
@@ -19,6 +19,7 @@ type TopicSuggestionsCardProps = {
 
 export default function TopicSuggestionsCard({ person, triggerText, context }: TopicSuggestionsCardProps) {
   const t = useTranslations('ai');
+  const locale = useLocale();
   const [suggestions, setSuggestions] = useState<TopicSuggestion[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +57,7 @@ export default function TopicSuggestionsCard({ person, triggerText, context }: T
       return;
     }
 
-    const result = await generateTopicSuggestionsAction(targetPerson, relevantConversations);
+    const result = await generateTopicSuggestionsAction(targetPerson, relevantConversations, locale);
 
     if (result.error) {
       setError(result.error.includes('API key') ? t('missingKey') : result.error);

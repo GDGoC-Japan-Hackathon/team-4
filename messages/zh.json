@@ -39,6 +39,8 @@
   },
   "conversation": {
     "summary": "摘要",
+    "translate": "翻译",
+    "showOriginal": "显示原文",
     "addTitle": "记录新对话",
     "addDesc": "填写您最近聊天的详情。",
     "with": "对话对象",
