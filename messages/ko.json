@@ -39,6 +39,8 @@
   },
   "conversation": {
     "summary": "요약",
+    "translate": "번역",
+    "showOriginal": "원문 보기",
     "addTitle": "새 대화 기록",
     "addDesc": "최근 대화의 세부 정보를 입력하세요.",
     "with": "대화 상대",

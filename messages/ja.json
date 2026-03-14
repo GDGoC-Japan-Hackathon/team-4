@@ -39,6 +39,8 @@
   },
   "conversation": {
     "summary": "要約",
+    "translate": "翻訳",
+    "showOriginal": "元のテキスト",
     "addTitle": "新しい会話を記録",
     "addDesc": "最近の会話の詳細を入力してください。",
     "with": "会話相手",
