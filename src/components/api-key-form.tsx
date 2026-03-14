@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { saveApiKeyAction } from '@/app/actions';
+import { saveApiKeyAction, getApiKeyStatusAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { ExternalLink } from 'lucide-react';
 
@@ -20,11 +20,19 @@ export default function ApiKeyForm({ hasKey }: { hasKey: boolean }) {
   const handleSave = async () => {
     if (!value.trim()) return;
     setIsPending(true);
-    await saveApiKeyAction(value.trim());
-    setIsSet(true);
-    setValue('');
-    setIsPending(false);
-    toast({ title: t('apiKeySaved') });
+    try {
+      await saveApiKeyAction(value.trim());
+      // 確認のため、すぐに状態をチェック
+      const isSet = await getApiKeyStatusAction();
+      setIsSet(isSet);
+      setValue('');
+      toast({ title: t('apiKeySaved') });
+    } catch (e) {
+      console.error('Error saving API key:', e);
+      toast({ title: 'Error', description: 'Failed to save API key' });
+    } finally {
+      setIsPending(false);
+    }
   };
 
   const handleClear = async () => {

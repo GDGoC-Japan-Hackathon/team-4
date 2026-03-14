@@ -7,7 +7,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 export async function saveApiKeyAction(key: string) {
   const cookieStore = await cookies();
   if (key) {
-    cookieStore.set('gemini_api_key', key, { path: '/', maxAge: 60 * 60 * 24 * 365, httpOnly: true, sameSite: 'lax' });
+    cookieStore.set('gemini_api_key', key, { path: '/', maxAge: 60 * 60 * 24 * 365 });
   } else {
     cookieStore.delete('gemini_api_key');
   }
