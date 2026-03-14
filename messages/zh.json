@@ -1,0 +1,68 @@
+{
+  "nav": {
+    "home": "首页",
+    "people": "联系人",
+    "settings": "设置"
+  },
+  "dashboard": {
+    "title": "欢迎回来",
+    "subtitle": "以下是您最近的对话和建议。",
+    "recentConversations": "最近对话",
+    "aiSuggestions": "AI建议",
+    "newConversation": "新建对话"
+  },
+  "people": {
+    "title": "联系人",
+    "subtitle": "管理您的对话伙伴并查看历史记录。"
+  },
+  "settings": {
+    "title": "设置",
+    "subtitle": "管理您的应用设置和数据。",
+    "aiSettings": "AI设置",
+    "aiSettingsDesc": "配置应用的AI功能。",
+    "apiKeyRequired": "需要API密钥",
+    "apiKeyDesc": "要启用AI功能，您需要提供Gemini API密钥。",
+    "apiKeyStep1": "访问Google AI Studio创建您的API密钥。",
+    "apiKeyStep2": "在项目根目录创建 .env.local 文件。",
+    "apiKeyStep3": "将以下行添加到文件中，将 YOUR_API_KEY_HERE 替换为您的密钥：",
+    "apiKeyRestart": "添加密钥后，必须重启开发服务器才能生效。",
+    "dataManagement": "数据管理",
+    "dataManagementDesc": "导出或导入您的对话数据（即将推出）",
+    "exportData": "导出数据",
+    "importData": "导入数据",
+    "privacy": "隐私",
+    "privacyDesc": "您的数据安全存储，绝不共享。",
+    "privacyText": "所有对话数据均以隐私为优先进行处理。您的API密钥存储在本地 .env.local 文件中，不受版本控制跟踪。"
+  },
+  "conversation": {
+    "summary": "摘要",
+    "addTitle": "记录新对话",
+    "addDesc": "填写您最近聊天的详情。",
+    "with": "对话对象",
+    "date": "日期",
+    "pickDate": "选择日期",
+    "content": "你们聊了什么？",
+    "contentPlaceholder": "我们聊了...",
+    "emotion": "整体情绪",
+    "emotionPlaceholder": "选择对话的情绪",
+    "positive": "积极",
+    "neutral": "中性",
+    "negative": "消极",
+    "tags": "标签",
+    "tagsPlaceholder": "旅行, 工作, 爱好",
+    "tagsDesc": "以逗号分隔的主题列表。",
+    "save": "保存对话",
+    "selectPerson": "选择联系人",
+    "savedTitle": "对话已保存（模拟）",
+    "savedDesc": "在实际应用中，这将保存到数据库。"
+  },
+  "ai": {
+    "title": "AI话题生成器",
+    "generate": "从最近对话中建议话题",
+    "generating": "生成中...",
+    "placeholder": "点击按钮生成对话想法。",
+    "error": "发生错误",
+    "missingKey": "缺少Gemini API密钥。请在设置页面添加以启用AI功能。"
+  },
+  "language": "语言"
+}

@@ -29,39 +29,33 @@ import { cn } from "@/lib/utils"
 import { format } from "date-fns"
 import type { Person } from "@/lib/types"
 import { useToast } from "@/hooks/use-toast"
-
+import { useTranslations } from "next-intl"
 
 const formSchema = z.object({
-  personId: z.string().min(1, { message: "Please select a person." }),
+  personId: z.string().min(1),
   date: z.date({ required_error: "A date is required." }),
-  content: z.string().min(10, { message: "Content must be at least 10 characters." }),
+  content: z.string().min(10),
   tags: z.string().optional(),
   emotion: z.enum(["positive", "neutral", "negative"]),
   notes: z.string().optional(),
 })
 
 type AddConversationFormProps = {
-    people: Person[];
+  people: Person[];
 }
 
 export default function AddConversationForm({ people }: AddConversationFormProps) {
   const { toast } = useToast()
+  const t = useTranslations('conversation')
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      content: "",
-      tags: "",
-      notes: "",
-    },
+    defaultValues: { content: "", tags: "", notes: "" },
   })
 
   function onSubmit(values: z.infer<typeof formSchema>) {
     console.log(values)
-    toast({
-      title: "Conversation Saved (Simulated)",
-      description: "In a real app, this would be saved to a database.",
-    })
+    toast({ title: t('savedTitle'), description: t('savedDesc') })
   }
 
   return (
@@ -72,11 +66,11 @@ export default function AddConversationForm({ people }: AddConversationFormProps
           name="personId"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Conversation with</FormLabel>
+              <FormLabel>{t('with')}</FormLabel>
               <Select onValueChange={field.onChange} defaultValue={field.value}>
                 <FormControl>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select a person" />
+                    <SelectValue placeholder={t('selectPerson')} />
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
@@ -94,22 +88,15 @@ export default function AddConversationForm({ people }: AddConversationFormProps
           name="date"
           render={({ field }) => (
             <FormItem className="flex flex-col">
-              <FormLabel>Date</FormLabel>
+              <FormLabel>{t('date')}</FormLabel>
               <Popover>
                 <PopoverTrigger asChild>
                   <FormControl>
                     <Button
-                      variant={"outline"}
-                      className={cn(
-                        "w-full pl-3 text-left font-normal",
-                        !field.value && "text-muted-foreground"
-                      )}
+                      variant="outline"
+                      className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
                     >
-                      {field.value ? (
-                        format(field.value, "PPP")
-                      ) : (
-                        <span>Pick a date</span>
-                      )}
+                      {field.value ? format(field.value, "PPP") : <span>{t('pickDate')}</span>}
                       <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                     </Button>
                   </FormControl>
@@ -119,9 +106,7 @@ export default function AddConversationForm({ people }: AddConversationFormProps
                     mode="single"
                     selected={field.value}
                     onSelect={field.onChange}
-                    disabled={(date) =>
-                      date > new Date() || date < new Date("1900-01-01")
-                    }
+                    disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
                     initialFocus
                   />
                 </PopoverContent>
@@ -135,9 +120,9 @@ export default function AddConversationForm({ people }: AddConversationFormProps
           name="content"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>What did you talk about?</FormLabel>
+              <FormLabel>{t('content')}</FormLabel>
               <FormControl>
-                <Textarea placeholder="We talked about..." {...field} />
+                <Textarea placeholder={t('contentPlaceholder')} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -148,40 +133,38 @@ export default function AddConversationForm({ people }: AddConversationFormProps
           name="emotion"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Overall Emotion</FormLabel>
-               <Select onValueChange={field.onChange} defaultValue={field.value}>
+              <FormLabel>{t('emotion')}</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
                 <FormControl>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select the conversation's mood" />
+                    <SelectValue placeholder={t('emotionPlaceholder')} />
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  <SelectItem value="positive">Positive</SelectItem>
-                  <SelectItem value="neutral">Neutral</SelectItem>
-                  <SelectItem value="negative">Negative</SelectItem>
+                  <SelectItem value="positive">{t('positive')}</SelectItem>
+                  <SelectItem value="neutral">{t('neutral')}</SelectItem>
+                  <SelectItem value="negative">{t('negative')}</SelectItem>
                 </SelectContent>
               </Select>
               <FormMessage />
             </FormItem>
           )}
         />
-         <FormField
+        <FormField
           control={form.control}
           name="tags"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Tags</FormLabel>
+              <FormLabel>{t('tags')}</FormLabel>
               <FormControl>
-                <Input placeholder="travel, work, hobbies" {...field} />
+                <Input placeholder={t('tagsPlaceholder')} {...field} />
               </FormControl>
-              <FormDescription>
-                Comma-separated list of topics.
-              </FormDescription>
+              <FormDescription>{t('tagsDesc')}</FormDescription>
               <FormMessage />
             </FormItem>
           )}
         />
-        <Button type="submit" className="w-full">Save Conversation</Button>
+        <Button type="submit" className="w-full">{t('save')}</Button>
       </form>
     </Form>
   )
