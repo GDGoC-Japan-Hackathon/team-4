@@ -1,11 +1,14 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Bot, FileDown, FileUp, Lock, Terminal } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Bot, FileDown, FileUp, Lock } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
+import { getApiKeyStatusAction } from '@/app/actions';
+import ApiKeyForm from '@/components/api-key-form';
 
 export default async function SettingsPage() {
   const t = await getTranslations('settings');
+  const hasKey = await getApiKeyStatusAction();
+
   return (
     <div className="container mx-auto max-w-3xl">
       <div className="mb-8">
@@ -24,29 +27,7 @@ export default async function SettingsPage() {
             <CardDescription>{t('aiSettingsDesc')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <Alert>
-              <Terminal className="h-4 w-4" />
-              <AlertTitle>{t('apiKeyRequired')}</AlertTitle>
-              <AlertDescription>
-                <div className="space-y-2">
-                  <p>{t('apiKeyDesc')}</p>
-                  <ol className="list-decimal list-inside space-y-1">
-                    <li>
-                      <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="font-semibold underline">
-                        Google AI Studio
-                      </a>{' '}
-                      {t('apiKeyStep1')}
-                    </li>
-                    <li>{t('apiKeyStep2')}</li>
-                    <li>{t('apiKeyStep3')}</li>
-                  </ol>
-                  <pre className="mt-2 rounded-md bg-muted p-2 font-mono text-sm">
-                    GEMINI_API_KEY="YOUR_API_KEY_HERE"
-                  </pre>
-                  <p>{t('apiKeyRestart')}</p>
-                </div>
-              </AlertDescription>
-            </Alert>
+            <ApiKeyForm hasKey={hasKey} />
           </CardContent>
         </Card>
 
