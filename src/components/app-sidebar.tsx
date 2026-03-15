@@ -31,7 +31,7 @@ export default function AppSidebar() {
         <div className="inline-flex items-center gap-2">
           <BotMessageSquare className="h-6 w-6 text-primary" />
           <span className="font-headline text-lg font-semibold text-sidebar-foreground">
-            Recall & Connect
+            ラリノ
           </span>
         </div>
       </SidebarHeader>
