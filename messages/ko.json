@@ -47,7 +47,7 @@
     "date": "날짜",
     "pickDate": "날짜 선택",
     "content": "무엇에 대해 이야기했나요?",
-    "contentPlaceholder": "우리는 이야기했습니다...",
+    "contentPlaceholder": "우리는 이야기했습니다... @인물 및 #태그 사용 가능",
     "emotion": "전반적인 감정",
     "emotionPlaceholder": "대화의 분위기를 선택하세요",
     "positive": "긍정적",
@@ -60,6 +60,21 @@
     "selectPerson": "사람 선택",
     "savedTitle": "대화가 저장되었습니다 (시뮬레이션)",
     "savedDesc": "실제 앱에서는 데이터베이스에 저장됩니다."
+  },
+  "feed": {
+    "placeholder": "오늘 무슨 일이 있었나요? @인물 및 #태그 사용 가능",
+    "post": "게시",
+    "posting": "게시 중...",
+    "aiReplying": "AI가 답장 중...",
+    "aiName": "Recall AI",
+    "typing": "이 입력 중입니다...",
+    "noApiKey": "AI 답장을 받으려면 설정에서 API 키를 설정하세요.",
+    "replyPlaceholder": "답장하기...",
+    "reply": "답장",
+    "showReplies": "답장 보기",
+    "hideReplies": "답장 숨기기",
+    "justNow": "방금",
+    "empty": "아직 게시물이 없습니다. 첫 번째 게시물을 작성해보세요!"
   },
   "ai": {
     "title": "AI 주제 생성기",

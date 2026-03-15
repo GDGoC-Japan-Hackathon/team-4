@@ -47,7 +47,7 @@
     "date": "日期",
     "pickDate": "选择日期",
     "content": "你们聊了什么？",
-    "contentPlaceholder": "我们聊了...",
+    "contentPlaceholder": "我们聊了... 可以使用 @人物 和 #标签",
     "emotion": "整体情绪",
     "emotionPlaceholder": "选择对话的情绪",
     "positive": "积极",
@@ -60,6 +60,21 @@
     "selectPerson": "选择联系人",
     "savedTitle": "对话已保存（模拟）",
     "savedDesc": "在实际应用中，这将保存到数据库。"
+  },
+  "feed": {
+    "placeholder": "今天发生了什么？可以使用 @人物 和 #标签",
+    "post": "发布",
+    "posting": "发布中...",
+    "aiReplying": "AI正在回复...",
+    "aiName": "Recall AI",
+    "typing": "正在输入中...",
+    "noApiKey": "请在设置中配置API密钥以启用AI回复。",
+    "replyPlaceholder": "回复...",
+    "reply": "回复",
+    "showReplies": "显示回复",
+    "hideReplies": "隐藏回复",
+    "justNow": "刚刚",
+    "empty": "还没有帖子，发布第一条吧！"
   },
   "ai": {
     "title": "AI话题生成器",

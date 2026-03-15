@@ -1,0 +1,94 @@
+{
+  "nav": {
+    "home": "Home",
+    "people": "People",
+    "settings": "Settings"
+  },
+  "dashboard": {
+    "title": "Welcome back",
+    "subtitle": "Showing recent conversations and AI suggestions.",
+    "recentConversations": "Recent Conversations",
+    "aiSuggestions": "AI Suggestions",
+    "newConversation": "New Conversation"
+  },
+  "people": {
+    "title": "People",
+    "subtitle": "Manage conversation partners and view history."
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Manage app settings and data.",
+    "aiSettings": "AI Settings",
+    "aiSettingsDesc": "Configure AI features for the app.",
+    "apiKeyLabel": "Gemini API Key",
+    "apiKeyPlaceholder": "AIza...",
+    "apiKeySave": "Save",
+    "apiKeySaved": "API key saved",
+    "apiKeyCleared": "API key cleared",
+    "apiKeyClear": "Clear",
+    "apiKeySet": "API key is set",
+    "apiKeyNotSet": "API key is not set",
+    "apiKeyGetLink": "Get from Google AI Studio",
+    "dataManagement": "Data Management",
+    "dataManagementDesc": "Export and import conversation data (Coming soon)",
+    "exportData": "Export Data",
+    "importData": "Import Data",
+    "privacy": "Privacy",
+    "privacyDesc": "Data is stored securely and never shared.",
+    "privacyText": "All conversation data is processed with privacy in mind. API keys are stored in browser cookies."
+  },
+  "conversation": {
+    "summary": "Summary",
+    "translate": "Translate",
+    "showOriginal": "Original Text",
+    "addTitle": "Record New Conversation",
+    "addDesc": "Enter details about your recent conversation.",
+    "with": "Conversation Partner",
+    "date": "Date",
+    "pickDate": "Pick a date",
+    "content": "What did you talk about?",
+    "contentPlaceholder": "What you talked about... You can use @person names and #tags",
+    "emotion": "Overall Emotion",
+    "emotionPlaceholder": "Select the mood of the conversation",
+    "positive": "Positive",
+    "neutral": "Neutral",
+    "negative": "Negative",
+    "tags": "Tags",
+    "tagsPlaceholder": "Travel, Work, Hobbies",
+    "tagsDesc": "Comma-separated list of topics.",
+    "save": "Save Conversation",
+    "selectPerson": "Select Person",
+    "savedTitle": "Conversation saved (Simulated)",
+    "savedDesc": "In a real app, this would be saved to a database."
+  },
+  "feed": {
+    "placeholder": "What happened today? You can use @person names and #tags",
+    "post": "Post",
+    "posting": "Posting...",
+    "aiReplying": "AI is replying...",
+    "aiName": "Recall AI",
+    "typing": "is typing...",
+    "noApiKey": "Set an API key in Settings to enable AI replies.",
+    "replyPlaceholder": "Reply...",
+    "reply": "Reply",
+    "showReplies": "Show Replies",
+    "hideReplies": "Hide Replies",
+    "justNow": "Just now",
+    "empty": "No posts yet. Make your first post!"
+  },
+  "ai": {
+    "title": "AI Topic Generator",
+    "generate": "Suggest topics from recent conversations",
+    "generating": "Generating...",
+    "placeholder": "Click the button to generate conversation ideas.",
+    "error": "An error occurred",
+    "missingKey": "Gemini API key is missing. Add it in the settings page to enable AI features."
+  },
+  "notes": {
+    "title": "Notes",
+    "subtitle": "Organize posts by hashtags",
+    "empty": "No notes yet. Create notes from posts with hashtags.",
+    "posts": "posts"
+  },
+  "language": "Language"
+}

@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html data-theme="light" lang="ja" style=""><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>Recall &amp; Connect - User Journey</title>
+<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: white;
+            color: #333;
+        }
+        .slide-container {
+            width: 1280px;
+            height: 720px;
+            overflow: hidden;
+            position: relative;
+            background-color: white;
+            display: flex;
+            flex-direction: column;
+        }
+        .header-bar {
+            height: 80px;
+            background-color: #17a7b8;
+            position: relative;
+            flex-shrink: 0;
+        }
+        .header-stripes {
+            position: absolute;
+            right: 140px;
+            top: 20px;
+            width: 60px;
+            height: 40px;
+        }
+        .header-stripes::before, 
+        .header-stripes::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 40px;
+            background-color: white;
+            transform: skew(-30deg);
+        }
+        .header-stripes::before {
+            left: 0;
+        }
+        .header-stripes::after {
+            left: 30px;
+        }
+        .footer-bar {
+            height: 60px;
+            background-color: #17a7b8;
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            z-index: 10;
+        }
+        .footer-bar::before {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 60px;
+            height: 60px;
+            background-color: #e5e7eb;
+        }
+        .footer-stripes {
+            position: absolute;
+            left: 60px;
+            bottom: 20px;
+            width: 60px;
+            height: 20px;
+        }
+        .footer-stripes::before, 
+        .footer-stripes::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background-color: white;
+            transform: skew(-30deg);
+        }
+        .footer-stripes::before {
+            left: 0;
+        }
+        .footer-stripes::after {
+            left: 30px;
+        }
+        .square-patterns {
+            position: absolute;
+            z-index: 1;
+            pointer-events: none;
+        }
+        .square-medium {
+            width: 50px;
+            height: 50px;
+            background-color: #0d525a;
+            border-radius: 6px;
+            position: absolute;
+        }
+        .square-small {
+            width: 30px;
+            height: 30px;
+            background-color: #17a7b8;
+            border-radius: 4px;
+            position: absolute;
+        }
+        .square-tiny {
+            width: 20px;
+            height: 20px;
+            background-color: #e5e7eb;
+            border-radius: 3px;
+            position: absolute;
+        }
+        .content-area {
+            flex: 1;
+            padding: 40px 60px;
+            position: relative;
+            z-index: 5;
+            display: flex;
+            flex-direction: column;
+        }
+        .page-title {
+            color: #17a7b8;
+            font-size: 48px;
+            font-weight: 700;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        .journey-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 30px;
+            flex: 1;
+            margin-bottom: 20px;
+        }
+        .journey-card {
+            border-radius: 16px;
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            transition: transform 0.3s ease;
+        }
+        .card-1 {
+            background-color: #f3f4f6; /* Gray-100 */
+            border-left: 6px solid #9ca3af;
+        }
+        .card-2 {
+            background-color: #e0f2fe; /* Sky-100 */
+            border-left: 6px solid #38bdf8;
+        }
+        .card-3 {
+            background-color: #ccfbf1; /* Teal-100 */
+            border-left: 6px solid #17a7b8;
+        }
+        .card-4 {
+            background-color: #dcfce7; /* Green-100 */
+            border-left: 6px solid #4ade80;
+        }
+        .scene-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .scene-number {
+            font-size: 14px;
+            font-weight: 700;
+            text-transform: uppercase;
+            padding: 4px 10px;
+            border-radius: 20px;
+            margin-right: 15px;
+        }
+        .num-1 { background-color: #9ca3af; color: white; }
+        .num-2 { background-color: #38bdf8; color: white; }
+        .num-3 { background-color: #17a7b8; color: white; }
+        .num-4 { background-color: #4ade80; color: white; }
+        
+        .scene-title {
+            font-size: 22px;
+            font-weight: 700;
+            color: #333;
+        }
+        .scene-content {
+            display: flex;
+            align-items: flex-start;
+            flex: 1;
+        }
+        .scene-icon {
+            font-size: 50px;
+            margin-right: 25px;
+            min-width: 60px;
+            text-align: center;
+        }
+        .icon-1 { color: #6b7280; }
+        .icon-2 { color: #0284c7; }
+        .icon-3 { color: #0d9488; }
+        .icon-4 { color: #16a34a; }
+        
+        .scene-desc {
+            font-size: 16px;
+            line-height: 1.6;
+            color: #4b5563;
+        }
+        .arrow-right {
+            position: absolute;
+            right: -25px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 30px;
+            color: #d1d5db;
+            z-index: 10;
+        }
+        .arrow-down {
+            position: absolute;
+            bottom: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 30px;
+            color: #d1d5db;
+            z-index: 10;
+        }
+        .highlight-text {
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body style="">
+<div class="slide-container">
+<!-- Square Patterns Top Left -->
+<div class="square-patterns" style="left: 20px; top: 100px;">
+<div class="square-medium" style="left: 0; top: 0;"></div>
+<div class="square-small" style="left: 60px; top: 15px;"></div>
+<div class="square-tiny" style="left: 30px; top: 35px;"></div>
+</div>
+<!-- Square Patterns Top Right -->
+<div class="square-patterns" style="right: 20px; top: 100px;">
+<div class="square-medium" style="right: 0; top: 0;"></div>
+<div class="square-small" style="right: 60px; top: 15px;"></div>
+<div class="square-tiny" style="right: 30px; top: 35px;"></div>
+</div>
+<!-- Header -->
+<div class="header-bar">
+<div class="header-stripes"></div>
+</div>
+<!-- Content -->
+<div class="content-area" style="transform: translate(0px, -31.0997px);">
+<h1 class="page-title">User Journey</h1>
+<div class="journey-grid">
+<!-- Scene 1: Before -->
+<div class="journey-card card-1">
+<div class="scene-header">
+<span class="scene-number num-1">Scene 1: Before</span>
+<h2 class="scene-title">孤独感と停滞</h2>
+</div>
+<div class="scene-content">
+<div class="scene-icon icon-1">
+<i class="fas fa-user-injured"></i>
+</div>
+<div>
+<p class="scene-desc">転勤後、新しい環境に馴染めず一人で悩む日々。<br>
+<span class="highlight-text">「誰かに話したいけど、迷惑かもしれない...」</span><br>
+                    感情を整理できず、漠然とした不安だけが募っていく。</p>
+</div>
+</div>
+<div class="arrow-right"><i class="fas fa-chevron-right"></i></div>
+</div>
+<!-- Scene 2: Start -->
+<div class="journey-card card-2">
+<div class="scene-header">
+<span class="scene-number num-2">Scene 2: Start</span>
+<h2 class="scene-title">日記スタート</h2>
+</div>
+<div class="scene-content">
+<div class="scene-icon icon-2">
+<i class="fas fa-pen-to-square"></i>
+</div>
+<div>
+<p class="scene-desc">Recall &amp; Connectを使い始め、日々の気持ちを記録。<br>
+<span class="highlight-text">「今日はこんなことがあった」</span><br>
+                    誰にも見られない安心感の中で、少しずつ本音を吐き出し始める。</p>
+</div>
+</div>
+<div class="arrow-down"><i class="fas fa-chevron-down"></i></div>
+</div>
+<!-- Scene 4: After (Positioned bottom right visually, but strictly grid order is row-major) -->
+<!-- Note: To make arrows logical, grid order: 1->2 (right), 2->4 (down) is weird. 
+             Usually Z pattern: 1(TL)->2(TR)->3(BL)->4(BR). 
+             Let's adjust content to match Z pattern: 1->2->3->4. 
+             Wait, visual flow: 1->2->3->4? Or 1->2 (down) -> 3 -> 4?
+             Let's stick to standard reading order: 1 (Top Left) -> 2 (Top Right) -> 3 (Bottom Left) -> 4 (Bottom Right).
+             Arrows: 1->2, 2->4? No, 2->3 (diagonal) or 1->2, 3->4?
+             Let's do 1 -> 2 -> 3 -> 4 with arrows.
+             Card 2 has arrow down? That implies flow to bottom right?
+             Let's fix arrows logic: 1(right)->2(down)->4(left)->3? No.
+             Standard flow: 1 -> 2 -> 3 -> 4. 
+             Arrow 1->2 (right). Arrow 2->4 (down)? No, arrow 2 should go down to 4? 
+             Actually, let's arrange logically:
+             TL: Scene 1
+             TR: Scene 2
+             BL: Scene 3
+             BR: Scene 4
+             Flow: 1 -> 2 -> 3 -> 4. 
+             Arrow at 1 right to 2. 
+             Arrow at 2 down to 4? Or diagonal to 3? 
+             Let's try a circular flow or snake: 1->2 (right), 2->4 (down)? No, grid is:
+             1 2
+             3 4
+             Flow: 1 -> 2 -> 4 -> 3? 
+             Let's do standard timeline: 
+             Scene 1 (TL) -> Scene 2 (TR)
+             Scene 3 (BL) -> Scene 4 (BR)
+             Arrows: 1->2, 2->4? No. 
+             Let's make arrows: 1->2, 2->(down)->4? No. 
+             Let's make it simple: 1->2, 3->4. And maybe 2->3 relationship?
+             Actually, the user brief says "Scene 1, Scene 2, Scene 3, Scene 4".
+             Let's place them:
+             TL: Scene 1
+             TR: Scene 2
+             BL: Scene 3
+             BR: Scene 4
+             Arrows: 1 (right) -> 2. 
+             2 (down-left? or just down?) -> 3.
+             3 (right) -> 4.
+        -->
+<!-- Scene 3: Change -->
+<div class="journey-card card-3">
+<div class="scene-header">
+<span class="scene-number num-3">Scene 3: Change</span>
+<h2 class="scene-title">AIとの対話・気づき</h2>
+</div>
+<div class="scene-content">
+<div class="scene-icon icon-3">
+<i class="fas fa-lightbulb"></i>
+</div>
+<div>
+<p class="scene-desc">数日後、AIから<span class="highlight-text">「あの件、その後どうなりましたか？」</span>と通知。<br>
+                    振り返ることで、「自分は意外と頑張れている」という新しい視点と自己肯定感が生まれる。</p>
+</div>
+</div>
+<div class="arrow-right"><i class="fas fa-chevron-right"></i></div>
+</div>
+<!-- Scene 4: After -->
+<div class="journey-card card-4">
+<div class="scene-header">
+<span class="scene-number num-4">Scene 4: After</span>
+<h2 class="scene-title">つながりの回復</h2>
+</div>
+<div class="scene-content">
+<div class="scene-icon icon-4">
+<i class="fas fa-smile-beam"></i>
+</div>
+<div>
+<p class="scene-desc">人物カードを見て、友人に連絡するきっかけを掴む。<br>
+<span class="highlight-text">「久しぶり、元気？」</span><br>
+                    会話が弾み、深い関係性が復活。孤独感が解消され、前向きな日常へ。</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Footer -->
+<div class="footer-bar">
+<div class="footer-stripes"></div>
+</div>
+</div>
+
+</body></html>

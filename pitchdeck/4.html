@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html data-theme="light" lang="ja" style=""><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>Recall &amp; Connect - 主要機能</title>
+<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+        body {
+            font-family: 'Noto Sans JP', 'Arial', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+        .slide-container {
+            width: 1280px;
+            height: 720px;
+            overflow: hidden;
+            position: relative;
+            background-color: white;
+            display: flex;
+            flex-direction: column;
+        }
+        .header-bar {
+            height: 80px;
+            background-color: #17a7b8;
+            position: relative;
+            flex-shrink: 0;
+        }
+        .header-stripes {
+            position: absolute;
+            right: 140px;
+            top: 20px;
+            width: 60px;
+            height: 40px;
+        }
+        .header-stripes::before, 
+        .header-stripes::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 40px;
+            background-color: white;
+            transform: skew(-30deg);
+        }
+        .header-stripes::before {
+            left: 0;
+        }
+        .header-stripes::after {
+            left: 30px;
+        }
+        .footer-bar {
+            height: 60px;
+            background-color: #17a7b8;
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            z-index: 10;
+        }
+        .footer-bar::before {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 60px;
+            height: 60px;
+            background-color: #e5e7eb;
+        }
+        .footer-stripes {
+            position: absolute;
+            left: 60px;
+            bottom: 20px;
+            width: 60px;
+            height: 20px;
+        }
+        .footer-stripes::before, 
+        .footer-stripes::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background-color: white;
+            transform: skew(-30deg);
+        }
+        .footer-stripes::before {
+            left: 0;
+        }
+        .footer-stripes::after {
+            left: 30px;
+        }
+        .content-area {
+            display: flex;
+            flex: 1;
+            height: calc(100% - 140px); /* Total height - header - footer */
+        }
+        .left-column {
+            background-color: #17a7b8;
+            height: 100%;
+            width: 332px;
+            position: relative;
+            flex-shrink: 0;
+        }
+        .dot-pattern {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            grid-gap: 40px;
+            padding: 30px;
+        }
+        .dot {
+            width: 6px;
+            height: 6px;
+            background-color: white;
+            border-radius: 50%;
+            opacity: 0.5;
+        }
+        .overview-title {
+            position: absolute;
+            bottom: 100px;
+            left: 50px;
+            color: white;
+            font-size: 54px;
+            font-weight: 700;
+            z-index: 2;
+            line-height: 1.2;
+        }
+        .number-circle {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background-color: #17a7b8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 24px;
+            font-weight: 700;
+            margin-right: 20px;
+            flex-shrink: 0;
+        }
+        .section-title {
+            color: #0d525a;
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .section-desc {
+            color: #555;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        .section-item {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 30px;
+            background-color: #f8fcfd;
+            padding: 15px;
+            border-radius: 12px;
+            border-left: 4px solid #17a7b8;
+            height: 100%;
+        }
+        .square-patterns {
+            position: absolute;
+            z-index: 1;
+            pointer-events: none;
+        }
+        .square-big {
+            width: 70px;
+            height: 70px;
+            background-color: #17a7b8;
+            border-radius: 8px;
+            position: absolute;
+        }
+        .square-medium {
+            width: 50px;
+            height: 50px;
+            background-color: #0d525a;
+            border-radius: 6px;
+            position: absolute;
+        }
+        .square-small {
+            width: 30px;
+            height: 30px;
+            background-color: #17a7b8;
+            border-radius: 4px;
+            position: absolute;
+        }
+        .square-tiny {
+            width: 20px;
+            height: 20px;
+            background-color: #e5e7eb;
+            border-radius: 3px;
+            position: absolute;
+        }
+    </style>
+</head>
+<body style="">
+<div class="slide-container">
+<!-- Square Patterns Top Right -->
+<div class="square-patterns" style="right: 20px; top: 100px;">
+<div class="square-medium" style="right: 0; top: 0;"></div>
+<div class="square-small" style="right: 60px; top: 15px;"></div>
+<div class="square-tiny" style="right: 30px; top: 35px;"></div>
+</div>
+<!-- Square Patterns Bottom Right -->
+<div class="square-patterns" style="right: 40px; bottom: 80px;">
+<div class="square-big" style="right: 0; bottom: 0;"></div>
+<div class="square-medium" style="right: 50px; bottom: -20px;"></div>
+<div class="square-small" style="right: 80px; bottom: 40px;"></div>
+<div class="square-tiny" style="right: 20px; bottom: 50px;"></div>
+</div>
+<!-- Header -->
+<div class="header-bar">
+<div class="header-stripes"></div>
+</div>
+<!-- Content -->
+<div class="content-area">
+<!-- Left Column -->
+<div class="left-column">
+<div class="dot-pattern">
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+</div>
+<h1 class="overview-title">主要機能<br><span style="font-size: 24px; font-weight: 500; opacity: 0.9;">Core Features</span></h1>
+</div>
+<!-- Right Column -->
+<div class="p-10 pt-16 flex-1 relative z-10">
+<div class="flex flex-wrap h-full content-start">
+<!-- Left Side Sections -->
+<div class="w-1/2 pr-6 mb-4">
+<div class="section-item">
+<div class="number-circle">01</div>
+<div>
+<p class="section-title">SNS形式の日記投稿</p>
+<p class="section-desc">テキストで日々の出来事・感情を記録。「@人物名」で登場人物をタグ付けし、「#ハッシュタグ」で出来事やテーマを直感的にカテゴリ分類。</p>
+</div>
+</div>
+</div>
+<!-- Right Side Sections -->
+<div class="w-1/2 pl-2 mb-4">
+<div class="section-item">
+<div class="number-circle">02</div>
+<div>
+<p class="section-title">AIの時差返信（内省支援）</p>
+<p class="section-desc">投稿直後は共感・受容の即時レスポンス。数日後にフォローアップ、数週間後に振り返りをリマインドし、継続的なメンタルケアを実現。</p>
+</div>
+</div>
+</div>
+<!-- Left Side Sections Row 2 -->
+<div class="w-1/2 pr-6 mt-4">
+<div class="section-item">
+<div class="number-circle">03</div>
+<div>
+<p class="section-title">人物カード（関係性管理）</p>
+<p class="section-desc">タグ付けから人物プロフィールを自動生成。会話履歴・共通の話題・感情トーンを蓄積し、次回会うときの会話トピックをAIが提案。</p>
+</div>
+</div>
+</div>
+<!-- Right Side Sections Row 2 -->
+<div class="w-1/2 pl-2 mt-4">
+<div class="section-item">
+<div class="number-circle">04</div>
+<div>
+<p class="section-title">多言語対応</p>
+<p class="section-desc">日本語・中国語・韓国語のネイティブレベルに対応。AIの返信や提案もユーザーが選択した言語で生成され、言語の壁を超えた利用が可能。</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Square Patterns Bottom Left -->
+<div class="square-patterns" style="left: 360px; bottom: 80px;">
+<!-- Additional decorative elements if needed -->
+</div>
+<!-- Footer -->
+<div class="footer-bar">
+<div class="footer-stripes"></div>
+</div>
+</div>
+
+</body></html>

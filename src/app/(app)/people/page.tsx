@@ -1,39 +1,194 @@
-import Link from 'next/link';
-import { people } from '@/lib/data';
-import { Card, CardContent } from '@/components/ui/card';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ArrowRight } from 'lucide-react';
-import { getTranslations } from 'next-intl/server';
+'use client';
 
-export default async function PeoplePage() {
-  const t = await getTranslations('people');
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { ArrowLeft, Edit2, Trash2 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import type { PersonMention } from '@/lib/types';
+
+export default function PeoplePage() {
+  const t = useTranslations('people');
+  const router = useRouter();
+  const [people, setPeople] = useState<PersonMention[]>([]);
+  const [editingPerson, setEditingPerson] = useState<PersonMention | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem('personMentions');
+      if (stored) {
+        setPeople(JSON.parse(stored));
+      }
+    } catch (error) {
+      console.error('Failed to load people:', error);
+    }
+  }, []);
+
+  const handleEdit = (person: PersonMention) => {
+    setEditingPerson({ ...person });
+    setIsDialogOpen(true);
+  };
+
+  const handleSave = () => {
+    if (!editingPerson) return;
+    const updated = people.map(p => p.id === editingPerson.id ? editingPerson : p);
+    setPeople(updated);
+    localStorage.setItem('personMentions', JSON.stringify(updated));
+    setEditingPerson(null);
+    setIsDialogOpen(false);
+  };
+
+  const handleDelete = (id: string) => {
+    const updated = people.filter(p => p.id !== id);
+    setPeople(updated);
+    localStorage.setItem('personMentions', JSON.stringify(updated));
+  };
+
+  const handlePersonClick = (personId: string) => {
+    router.push(`/people/${personId}`);
+  };
+
   return (
-    <div className="container mx-auto max-w-5xl">
-      <div className="mb-8">
-        <h1 className="font-headline text-3xl font-bold tracking-tight md:text-4xl">
-          {t('title')}
-        </h1>
-        <p className="mt-2 text-muted-foreground">{t('subtitle')}</p>
+    <div className="space-y-6 p-6">
+      <div className="flex items-center gap-4">
+        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+          <ArrowLeft className="h-5 w-5" />
+        </Button>
+        <div>
+          <h1 className="text-3xl font-bold">交流中の人物</h1>
+          <p className="text-muted-foreground">{people.length}人</p>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {people.map((person) => (
-          <Link href={`/people/${person.id}`} key={person.id} className="group">
-            <Card className="h-full transition-all group-hover:border-primary group-hover:shadow-lg">
-              <CardContent className="flex items-center justify-between p-4">
-                <div className="flex items-center gap-4">
-                  <Avatar className="h-12 w-12">
-                    <AvatarImage src={person.avatarUrl} alt={person.name} />
-                    <AvatarFallback>{person.name.charAt(0)}</AvatarFallback>
-                  </Avatar>
-                  <span className="font-semibold">{person.name}</span>
+      {people.length === 0 ? (
+        <Card>
+          <CardContent className="pt-6 text-center text-muted-foreground">
+            まだ人物メンションがありません
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {people.map((person) => (
+            <Card key={person.id} className="cursor-pointer hover:bg-accent transition-colors">
+              <CardHeader>
+                <div className="flex items-start justify-between gap-2">
+                  <button
+                    onClick={() => handlePersonClick(person.id)}
+                    className="flex items-center gap-3 flex-1 min-w-0"
+                  >
+                    <Avatar className="h-12 w-12 shrink-0">
+                      <AvatarFallback className="bg-primary text-primary-foreground">
+                        {person.name.charAt(0)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 flex-1 text-left">
+                      <h3 className="font-semibold truncate">{person.name}</h3>
+                      <p className="text-xs text-muted-foreground">{person.posts.length}件の投稿</p>
+                    </div>
+                  </button>
+                  <div className="flex gap-1 shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() => handleEdit(person)}
+                    >
+                      <Edit2 className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-destructive"
+                      onClick={() => handleDelete(person.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
-                <ArrowRight className="h-5 w-5 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary" />
+              </CardHeader>
+              <CardContent>
+                {person.aliases.length > 0 && (
+                  <div className="text-xs text-muted-foreground">
+                    <p className="mb-1">別名:</p>
+                    <div className="flex flex-wrap gap-1">
+                      {person.aliases.map((alias, i) => (
+                        <span key={i} className="bg-muted px-2 py-1 rounded">
+                          {alias}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
-          </Link>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
+
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>人物情報を編集</DialogTitle>
+            <DialogDescription>
+              名前と別名を編集できます
+            </DialogDescription>
+          </DialogHeader>
+          {editingPerson && (
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="name">名前</Label>
+                <Input
+                  id="name"
+                  value={editingPerson.name}
+                  onChange={(e) =>
+                    setEditingPerson({ ...editingPerson, name: e.target.value })
+                  }
+                />
+              </div>
+              <div>
+                <Label htmlFor="aliases">別名（カンマ区切り）</Label>
+                <Input
+                  id="aliases"
+                  value={editingPerson.aliases.join(', ')}
+                  onChange={(e) =>
+                    setEditingPerson({
+                      ...editingPerson,
+                      aliases: e.target.value.split(',').map(a => a.trim()).filter(a => a),
+                    })
+                  }
+                  placeholder="@田中さん, @太郎さん"
+                />
+              </div>
+              <div className="flex gap-2 justify-end">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setEditingPerson(null);
+                    setIsDialogOpen(false);
+                  }}
+                >
+                  キャンセル
+                </Button>
+                <Button onClick={handleSave}>
+                  保存
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

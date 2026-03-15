@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light" style=""><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>社会的インパクト</title>
+<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+        .slide-container {
+            width: 1280px;
+            height: 720px;
+            overflow: hidden;
+            position: relative;
+            background-color: white;
+            display: flex;
+            flex-direction: column;
+        }
+        .header-bar {
+            height: 80px;
+            background-color: #17a7b8;
+            position: relative;
+            flex-shrink: 0;
+        }
+        .header-stripes {
+            position: absolute;
+            right: 140px;
+            top: 20px;
+            width: 60px;
+            height: 40px;
+        }
+        .header-stripes::before, 
+        .header-stripes::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 40px;
+            background-color: white;
+            transform: skew(-30deg);
+        }
+        .header-stripes::before {
+            left: 0;
+        }
+        .header-stripes::after {
+            left: 30px;
+        }
+        .footer-bar {
+            height: 60px;
+            background-color: #17a7b8;
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            flex-shrink: 0;
+        }
+        .footer-bar::before {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 60px;
+            height: 60px;
+            background-color: #e5e7eb;
+        }
+        .footer-stripes {
+            position: absolute;
+            left: 60px;
+            bottom: 20px;
+            width: 60px;
+            height: 20px;
+        }
+        .footer-stripes::before, 
+        .footer-stripes::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background-color: white;
+            transform: skew(-30deg);
+        }
+        .footer-stripes::before {
+            left: 0;
+        }
+        .footer-stripes::after {
+            left: 30px;
+        }
+        .square-patterns {
+            position: absolute;
+            z-index: 1;
+        }
+        .square-big {
+            width: 70px;
+            height: 70px;
+            background-color: #17a7b8;
+            border-radius: 8px;
+            position: absolute;
+        }
+        .square-medium {
+            width: 50px;
+            height: 50px;
+            background-color: #0d525a;
+            border-radius: 6px;
+            position: absolute;
+        }
+        .square-small {
+            width: 30px;
+            height: 30px;
+            background-color: #17a7b8;
+            border-radius: 4px;
+            position: absolute;
+        }
+        .square-tiny {
+            width: 20px;
+            height: 20px;
+            background-color: #e5e7eb;
+            border-radius: 3px;
+            position: absolute;
+        }
+        .page-title {
+            color: #17a7b8;
+            font-size: 54px;
+            font-weight: 700;
+            margin-bottom: 30px;
+        }
+        .content-text {
+            font-size: 16px;
+            line-height: 1.6;
+            color: #333;
+            margin-bottom: 30px;
+        }
+        .trends-box {
+            background-color: #17a7b8;
+            color: white;
+            border-radius: 15px;
+            padding: 20px 25px;
+            margin-top: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .trends-title {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+        }
+        .trends-text {
+            font-size: 15px;
+            line-height: 1.6;
+        }
+        .image-container {
+            width: 100%;
+            height: 280px;
+            overflow: hidden;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .image-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .dot-pattern {
+            position: absolute;
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            grid-template-rows: repeat(6, 1fr);
+            grid-gap: 12px;
+            opacity: 0.5;
+        }
+        .dot {
+            width: 4px;
+            height: 4px;
+            background-color: #17a7b8;
+            border-radius: 50%;
+        }
+        .chart-icon-circle {
+            width: 60px;
+            height: 60px;
+            background-color: #17a7b8;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: absolute;
+            left: -30px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: 4px solid white;
+            z-index: 10;
+        }
+        .blue-squares-top-left {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 120px;
+            height: 120px;
+        }
+        .blue-squares-bottom-right {
+            position: absolute;
+            bottom: 60px;
+            right: 0;
+            width: 100px;
+            height: 100px;
+        }
+        .cross-pattern {
+            position: absolute;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-template-rows: repeat(5, 1fr);
+            grid-gap: 6px;
+            opacity: 0.5;
+        }
+        .cross-dot {
+            width: 3px;
+            height: 3px;
+            background-color: #17a7b8;
+            border-radius: 50%;
+        }
+        .stat-card {
+            background-color: #f0fdf4;
+            border-left: 4px solid #17a7b8;
+            padding: 12px 16px;
+            margin-bottom: 12px;
+        }
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #0d525a;
+        }
+        .stat-label {
+            font-size: 14px;
+            color: #555;
+            font-weight: 500;
+        }
+        .chain-step {
+            display: flex;
+            align-items: center;
+            margin-bottom: 6px;
+            font-size: 14px;
+        }
+        .chain-arrow {
+            margin: 0 8px;
+            color: #88cacc;
+        }
+    </style>
+</head>
+<body style="">
+<div class="slide-container">
+<!-- Header -->
+<div class="header-bar">
+<div class="header-stripes"></div>
+</div>
+<!-- Decorative Squares Top Left -->
+<div class="blue-squares-top-left">
+<div class="square-big" style="left: 0; top: 0;"></div>
+<div class="square-medium" style="left: 20px; top: 20px;"></div>
+<div class="square-small" style="left: 80px; top: 30px;"></div>
+<div class="square-tiny" style="left: 50px; top: 70px;"></div>
+</div>
+<!-- Decorative Squares Bottom Right -->
+<div class="blue-squares-bottom-right">
+<div class="square-medium" style="right: 0; bottom: 0;"></div>
+<div class="square-small" style="right: 60px; bottom: 15px;"></div>
+<div class="square-tiny" style="right: 30px; bottom: 35px;"></div>
+<div class="square-small" style="right: 10px; bottom: 60px;"></div>
+</div>
+<!-- Cross Pattern Center -->
+<div class="cross-pattern" style="top: 80px; right: 50%; transform: translateX(50%);">
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+<div class="cross-dot"></div>
+</div>
+<!-- Dot Pattern Bottom Left -->
+<div class="dot-pattern" style="left: 0; bottom: 60px; width: 80px; height: 80px;">
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+</div>
+<!-- Content -->
+<div class="p-10 pt-16 pb-20 flex-1">
+<div class="flex h-full">
+<!-- Left Column with Image -->
+<div class="w-1/2 pr-10 flex flex-col">
+<div class="image-container flex-grow-0 h-64">
+<img alt="Diverse group of friends smiling and connecting outdoors" src="https://page.gensparksite.com/slides_images/3bef366e6feca729f37c2aaf594b469b.webp" data-height-listener-added="true">
+</div>
+<div class="mt-4">
+<h2 class="text-xl font-bold text-gray-800 mb-2" style="color: #0d525a;">解決インパクトの連鎖</h2>
+<div class="bg-gray-50 p-4 rounded-lg border border-gray-100">
+<div class="flex flex-wrap items-center justify-center text-sm font-medium text-gray-700">
+<span class="bg-white px-2 py-1 rounded shadow-sm">日記継続</span>
+<i class="fas fa-arrow-right mx-2 text-teal-500"></i>
+<span class="bg-white px-2 py-1 rounded shadow-sm">感情言語化</span>
+<i class="fas fa-arrow-right mx-2 text-teal-500"></i><span class="bg-white px-2 py-1 rounded shadow-sm">メンタル改善</span>
+<div class="w-full h-2"><br></div>
+<span class="bg-white px-2 py-1 rounded shadow-sm">社会的孤立解消</span>
+<i class="fas fa-arrow-right mx-2 text-teal-500"></i>
+<span class="bg-white px-2 py-1 rounded shadow-sm text-teal-700 font-bold">医療費削減</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Column with Text -->
+<div class="w-1/2 pl-4" style="position: relative; transform: translate(1.13274px, -18.1239px);">
+<h1 class="page-title mb-6">社会的インパクト</h1>
+<div class="grid grid-cols-2 gap-4 mb-8">
+<div class="stat-card">
+<div class="stat-value">2,000万人</div>
+<div class="stat-label">孤独・孤立に悩む人口<br><span class="text-xs text-gray-400">（内閣府, 2023）</span></div>
+</div>
+<div class="stat-card">
+<div class="stat-value">1.9兆円</div>
+<div class="stat-label">孤独による医療費増加<br><span class="text-xs text-gray-400">（年間推計）</span></div>
+</div>
+<div class="stat-card col-span-2">
+<div class="flex items-center justify-between">
+<div>
+<div class="stat-value text-teal-600">40% 低減</div>
+<div class="stat-label">社会的交流維持による認知症発症リスク<br><span class="text-xs text-gray-400">（Lancet, 2020）</span></div>
+</div>
+<i class="fas fa-brain text-4xl text-gray-200"></i>
+</div>
+</div>
+</div>
+<!-- Highlight Box -->
+<div class="relative mt-8">
+<div class="chart-icon-circle" style="transform: translate(-19.2566px, -29.4513px);">
+<i class="fas fa-globe-asia text-white text-2xl"></i>
+</div>
+<div class="trends-box">
+<h2 class="trends-title">
+<span class="mr-2">SDGsとの整合性</span>
+</h2>
+<div class="trends-text flex justify-between items-center pt-1">
+<div class="flex items-center">
+<span class="bg-white text-teal-600 font-bold rounded-full w-8 h-8 flex items-center justify-center mr-2">3</span>
+<span>健康と福祉</span>
+</div>
+<div class="flex items-center">
+<span class="bg-white text-teal-600 font-bold rounded-full w-8 h-8 flex items-center justify-center mr-2">10</span>
+<span>不平等の是正</span>
+</div>
+<div class="flex items-center">
+<span class="bg-white text-teal-600 font-bold rounded-full w-8 h-8 flex items-center justify-center mr-2">11</span>
+<span>コミュニティ</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Footer -->
+<div class="footer-bar">
+<div class="footer-stripes"></div>
+</div>
+</div>
+
+</body></html>

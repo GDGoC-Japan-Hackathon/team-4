@@ -1,9 +1,11 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Bot, FileDown, FileUp, Lock } from 'lucide-react';
+import { Bot, FileDown, FileUp, Lock, User } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { getApiKeyStatusAction } from '@/app/actions';
 import ApiKeyForm from '@/components/api-key-form';
+import UserNameForm from '@/components/user-name-form';
+import ResetDataForm from '@/components/reset-data-form';
 
 export default async function SettingsPage() {
   const t = await getTranslations('settings');
@@ -19,6 +21,18 @@ export default async function SettingsPage() {
       </div>
 
       <div className="space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <User /> User Settings
+            </CardTitle>
+            <CardDescription>Set your name for AI recognition</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <UserNameForm />
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -45,6 +59,19 @@ export default async function SettingsPage() {
             <Button variant="outline" disabled>
               <FileUp className="mr-2 h-4 w-4" /> {t('importData')}
             </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Reset Data</CardTitle>
+            <CardDescription>Start fresh by clearing all data</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="mb-4 text-sm text-muted-foreground">
+              If you encounter errors or want to start over, you can reset all data including diary posts, notes, and settings.
+            </p>
+            <ResetDataForm />
           </CardContent>
         </Card>
 

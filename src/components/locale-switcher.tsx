@@ -13,8 +13,7 @@ import {
 
 const localeLabels: Record<Locale, string> = {
   ja: '日本語',
-  zh: '中文',
-  ko: '한국어',
+  en: 'English',
 };
 
 export default function LocaleSwitcher({ currentLocale }: { currentLocale: Locale }) {

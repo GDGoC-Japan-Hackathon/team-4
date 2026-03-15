@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html data-theme="light" lang="ja" style=""><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>解決する課題：社会的孤立という現代の疫病</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+<style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f3f4f6;
+        }
+        .slide-container {
+            width: 1280px;
+            height: 720px;
+            overflow: hidden;
+            position: relative;
+            background-color: white;
+            display: flex;
+            flex-direction: column;
+        }
+        .header-bar {
+            height: 80px;
+            background-color: #17a7b8;
+            position: relative;
+            flex-shrink: 0;
+        }
+        .header-stripes {
+            position: absolute;
+            right: 140px;
+            top: 20px;
+            width: 60px;
+            height: 40px;
+        }
+        .header-stripes::before, 
+        .header-stripes::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 40px;
+            background-color: white;
+            transform: skew(-30deg);
+        }
+        .header-stripes::before {
+            left: 0;
+        }
+        .header-stripes::after {
+            left: 30px;
+        }
+        .footer-bar {
+            height: 60px;
+            background-color: #17a7b8;
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            flex-shrink: 0;
+            z-index: 10;
+        }
+        .footer-bar::before {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 60px;
+            height: 60px;
+            background-color: #e5e7eb;
+        }
+        .footer-stripes {
+            position: absolute;
+            left: 60px;
+            bottom: 20px;
+            width: 60px;
+            height: 20px;
+        }
+        .footer-stripes::before, 
+        .footer-stripes::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background-color: white;
+            transform: skew(-30deg);
+        }
+        .footer-stripes::before {
+            left: 0;
+        }
+        .footer-stripes::after {
+            left: 30px;
+        }
+        .square-patterns {
+            position: absolute;
+            z-index: 1;
+        }
+        .square-big {
+            width: 70px;
+            height: 70px;
+            background-color: #17a7b8;
+            border-radius: 8px;
+            position: absolute;
+        }
+        .square-medium {
+            width: 50px;
+            height: 50px;
+            background-color: #0d525a;
+            border-radius: 6px;
+            position: absolute;
+        }
+        .square-small {
+            width: 30px;
+            height: 30px;
+            background-color: #17a7b8;
+            border-radius: 4px;
+            position: absolute;
+        }
+        .square-tiny {
+            width: 20px;
+            height: 20px;
+            background-color: #e5e7eb;
+            border-radius: 3px;
+            position: absolute;
+        }
+        .content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 0;
+            position: relative;
+            z-index: 2;
+        }
+        .page-title {
+            color: #0d525a;
+            font-size: 42px;
+            font-weight: 700;
+            text-align: center;
+            margin-top: 30px;
+            margin-bottom: 25px;
+            line-height: 1.2;
+        }
+        .data-section {
+            background-color: #f0f9fa;
+            border-radius: 12px;
+            padding: 20px 30px;
+            margin: 0 60px 30px 60px; /* Modified margin-bottom to 30px */
+            border-left: 6px solid #17a7b8;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        .data-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr); /* Modified to 2 columns */
+            gap: 30px; /* Increased gap */
+        }
+        .data-item {
+            display: flex;
+            flex-direction: column;
+        }
+        .data-label {
+            font-size: 14px;
+            font-weight: 700;
+            color: #17a7b8;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .data-value {
+            font-size: 17px; /* Increased to 17px */
+            line-height: 1.6;
+            color: #333;
+            font-weight: 500;
+        }
+        .review-container {
+            display: flex;
+            justify-content: space-between;
+            padding: 0 60px;
+            margin-top: 10px;
+            flex: 1;
+            align-items: stretch; /* Ensure cards stretch to fill height */
+        }
+        .review-card {
+            display: flex;
+            flex-direction: column;
+            width: 46%;
+            background-color: white;
+            border-radius: 12px;
+            padding: 25px;
+            position: relative;
+            border: 1px solid #e5e7eb;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.03);
+            /* Removed fixed height, added min-height */
+            min-height: 280px; 
+            height: auto;
+        }
+        .review-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #f3f4f6;
+            padding-bottom: 15px;
+        }
+        .icon-circle {
+            width: 50px;
+            height: 50px;
+            background-color: #17a7b8;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-right: 15px;
+            flex-shrink: 0;
+        }
+        .review-title {
+            color: #0d525a;
+            font-size: 22px;
+            font-weight: 700;
+        }
+        .review-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .review-list li {
+            position: relative;
+            padding-left: 25px;
+            margin-bottom: 15px; /* Increased margin-bottom */
+            font-size: 16px;
+            color: #4b5563;
+            line-height: 1.5;
+        }
+        .review-list li::before {
+            content: '\f00c';
+            font-family: 'Font Awesome 6 Free';
+            font-weight: 900;
+            position: absolute;
+            left: 0;
+            top: 2px;
+            color: #17a7b8;
+            font-size: 14px;
+        }
+        .wavy-lines {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            z-index: 1;
+        }
+        .highlight-text {
+            color: #0d525a;
+            font-weight: 700;
+        }
+        .risk-icon {
+            color: #e53e3e;
+            margin-right: 5px;
+        }
+    </style>
+</head>
+<body style="">
+<div class="slide-container">
+<!-- Square Patterns Top Left -->
+<div class="square-patterns" style="left: 20px; top: 100px;">
+<div class="square-medium" style="left: 0; top: 0;"></div>
+<div class="square-small" style="left: 60px; top: 15px;"></div>
+<div class="square-tiny" style="left: 30px; top: 35px;"></div>
+</div>
+<!-- Square Patterns Top Right -->
+<div class="square-patterns" style="right: 20px; top: 100px;">
+<div class="square-medium" style="right: 0; top: 0;"></div>
+<div class="square-small" style="right: 60px; top: 15px;"></div>
+<div class="square-tiny" style="right: 30px; top: 35px;"></div>
+</div>
+<!-- Wavy Lines Bottom Right -->
+<div class="wavy-lines" style="right: 30px; bottom: 80px;">
+<svg fill="none" height="100" viewBox="0 0 100 100" width="100" xmlns="http://www.w3.org/2000/svg">
+<path d="M0 80 Q 12.5 70, 25 80 Q 37.5 90, 50 80 Q 62.5 70, 75 80 Q 87.5 90, 100 80" stroke="#e5e7eb" stroke-width="2"></path>
+<path d="M0 70 Q 12.5 60, 25 70 Q 37.5 80, 50 70 Q 62.5 60, 75 70 Q 87.5 80, 100 70" stroke="#e5e7eb" stroke-width="2"></path>
+<path d="M0 60 Q 12.5 50, 25 60 Q 37.5 70, 50 60 Q 62.5 50, 75 60 Q 87.5 70, 100 60" stroke="#e5e7eb" stroke-width="2"></path>
+</svg>
+</div>
+<!-- Header -->
+<div class="header-bar">
+<div class="header-stripes"></div>
+</div>
+<!-- Content -->
+<div class="content">
+<h1 class="page-title">解決する課題：社会的孤立という現代の疫病</h1>
+<!-- Data Section (Upper Part) -->
+<div class="data-section" style="position: relative; transform: translate(1.13274px, -5.66374px);">
+<div class="data-grid">
+<div class="data-item">
+<p class="data-label"><i class="fas fa-skull-crossbones risk-icon"></i> 死亡リスクへの影響</p>
+<p class="data-value">
+<span class="highlight-text">喫煙15本/日</span>やアルコール依存症に匹敵し、肥満のリスクを上回る。<br>
+<span class="text-xs text-gray-500">(Holt-Lunstad, 2015)</span>
+</p>
+</div>
+<div class="data-item">
+<p class="data-label"><i class="fas fa-globe-americas text-blue-500 mr-1"></i> 国際的な過大視</p>
+<p class="data-value">
+                            2023年、WHOが<span class="highlight-text">「孤独は差し迫った健康上の脅威」</span>であると公式に宣言。
+                            2040年には<span class="highlight-text">単身世帯が全世帯の約4割</span>に達すると予測。<br>
+<span class="text-xs text-gray-500">(WHO, 2023 / 国立社会保障・人口問題研究所)</span>
+</p>
+</div>
+</div>
+</div>
+<!-- Two Columns (Lower Part) -->
+<div class="review-container" style="position: relative; transform: translate(-3.2e-06px, -31.7169px);">
+<!-- Left Column: Inner Issues -->
+<div class="review-card">
+<div class="review-header">
+<div class="icon-circle">
+<i class="fas fa-brain text-white text-xl"></i>
+</div>
+<div class="review-title">内面的課題（Inner Issues）</div>
+</div>
+<ul class="review-list">
+<li><p><span class="highlight-text">自己理解の欠如：</span>自分の感情や状態を客観視できず、悩みの中に埋没してしまう。</p></li>
+<li><p><span class="highlight-text">感情の言語化困難：</span>漠然とした不安や孤独感を言葉にできず、ストレスが蓄積する。</p></li>
+<li><p><span class="highlight-text">メンタルヘルスの悪化：</span>解消されない孤独感が、うつ病や不安障害のリスクを高める。</p></li>
+</ul>
+<div class="absolute bottom-4 right-4 text-6xl text-gray-100 -z-10">
+<i class="fas fa-user-injured"></i>
+</div>
+</div>
+<!-- Right Column: Outer Issues -->
+<div class="review-card">
+<div class="review-header">
+<div class="icon-circle">
+<i class="fas fa-users-slash text-white text-xl"></i>
+</div>
+<div class="review-title">外面的課題（Outer Issues）</div>
+</div>
+<ul class="review-list">
+<li><p><span class="highlight-text">人間関係の希薄化：</span>物理的な距離やライフスタイルの変化により、深い関係が維持できない。</p></li>
+<li><p><span class="highlight-text">会話の断絶：</span>日常的な会話の機会が減少し、コミュニケーションスキルが低下する。</p></li>
+<li><p><span class="highlight-text">関係性の記憶・管理困難：</span>誰と何を話したか、相手の重要な情報を忘れてしまい、関係が悪化する。</p></li>
+</ul>
+<div class="absolute bottom-4 right-4 text-6xl text-gray-100 -z-10">
+<i class="fas fa-people-arrows"></i>
+</div>
+</div>
+</div>
+</div>
+<!-- Footer -->
+<div class="footer-bar">
+<div class="footer-stripes"></div>
+</div>
+</div>
+
+</body></html>
