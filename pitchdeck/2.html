@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html data-theme="light" lang="ja" style=""><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>Recall &amp; Connect - Product Concept</title>
+<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: white;
+            color: #333;
+        }
+        .slide-container {
+            width: 1280px;
+            height: 720px;
+            overflow: hidden;
+            position: relative;
+            background-color: white;
+            display: flex;
+            flex-direction: column;
+        }
+        .header-bar {
+            height: 80px;
+            background-color: #17a7b8;
+            position: relative;
+            flex-shrink: 0;
+        }
+        .header-stripes {
+            position: absolute;
+            right: 140px;
+            top: 20px;
+            width: 60px;
+            height: 40px;
+        }
+        .header-stripes::before, 
+        .header-stripes::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 40px;
+            background-color: white;
+            transform: skew(-30deg);
+        }
+        .header-stripes::before {
+            left: 0;
+        }
+        .header-stripes::after {
+            left: 30px;
+        }
+        .footer-bar {
+            height: 60px;
+            background-color: #17a7b8;
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            z-index: 10;
+        }
+        .footer-bar::before {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 60px;
+            height: 60px;
+            background-color: #e5e7eb;
+        }
+        .footer-stripes {
+            position: absolute;
+            left: 60px;
+            bottom: 20px;
+            width: 60px;
+            height: 20px;
+        }
+        .footer-stripes::before, 
+        .footer-stripes::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background-color: white;
+            transform: skew(-30deg);
+        }
+        .footer-stripes::before {
+            left: 0;
+        }
+        .footer-stripes::after {
+            left: 30px;
+        }
+        .square-patterns {
+            position: absolute;
+            z-index: 1;
+            pointer-events: none;
+        }
+        .square-big {
+            width: 70px;
+            height: 70px;
+            background-color: #17a7b8;
+            border-radius: 8px;
+            position: absolute;
+        }
+        .square-medium {
+            width: 50px;
+            height: 50px;
+            background-color: #0d525a;
+            border-radius: 6px;
+            position: absolute;
+        }
+        .square-small {
+            width: 30px;
+            height: 30px;
+            background-color: #29c5d8;
+            border-radius: 4px;
+            position: absolute;
+        }
+        .square-tiny {
+            width: 20px;
+            height: 20px;
+            background-color: #e5e7eb;
+            border-radius: 3px;
+            position: absolute;
+        }
+        .page-content {
+            flex: 1;
+            padding: 40px 50px;
+            position: relative;
+            z-index: 5;
+            display: flex;
+            flex-direction: column;
+        }
+        .methodology-title {
+            color: #17a7b8;
+            font-size: 48px;
+            font-weight: 700;
+            margin-bottom: 40px;
+            line-height: 1.2;
+        }
+        .methodology-subtitle {
+            color: #0d525a;
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 10px;
+            margin-top: -30px;
+        }
+        .content-wrapper {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+        .methodology-left {
+            width: 50%;
+            padding-right: 40px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .methodology-right {
+            width: 50%;
+            padding-left: 20px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .method-tab {
+            background-color: #17a7b8;
+            color: white;
+            border-radius: 30px;
+            padding: 12px 25px;
+            padding-left: 70px;
+            font-size: 22px;
+            font-weight: 700;
+            position: relative;
+            display: inline-block;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+        .method-text {
+            font-size: 16px;
+            line-height: 1.8;
+            color: #333;
+            padding-left: 20px;
+            margin-bottom: 40px;
+            max-width: 95%;
+        }
+        .image-container {
+            width: 100%;
+            height: 320px;
+            overflow: hidden;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        .image-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .icon-circle {
+            width: 54px;
+            height: 54px;
+            background-color: #0d525a;
+            border: 2px solid white;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: absolute;
+            left: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 10;
+        }
+        .wave-pattern {
+            position: absolute;
+            bottom: -20px;
+            right: 0;
+            width: 180px;
+            height: 70px;
+            opacity: 0.6;
+            z-index: 1;
+        }
+        p {
+            margin: 0;
+        }
+    </style>
+</head>
+<body style="">
+<div class="slide-container">
+<!-- Square Patterns Top Left -->
+<div class="square-patterns" style="left: 0; top: 0;">
+<div class="square-big" style="left: 20px; top: 20px;"></div>
+<div class="square-medium" style="left: 0; top: 80px;"></div>
+<div class="square-small" style="left: 60px; top: 90px;"></div>
+<div class="square-tiny" style="left: 90px; top: 60px;"></div>
+</div>
+<!-- Square Patterns Top Right -->
+<div class="square-patterns" style="right: 20px; top: 100px;">
+<div class="square-medium" style="right: 0; top: 0;"></div>
+<div class="square-small" style="right: 60px; top: 15px;"></div>
+<div class="square-tiny" style="right: 30px; top: 35px;"></div>
+</div>
+<!-- Square Patterns Bottom Right -->
+<div class="square-patterns" style="right: 40px; bottom: 80px;">
+<div class="square-big" style="right: 0px; bottom: 0px;"></div>
+<div class="square-medium" style="right: 50px; bottom: -20px;"></div>
+<div class="square-small" style="right: 80px; bottom: 40px;"></div>
+<div class="square-tiny" style="right: 20px; bottom: 50px;"></div>
+</div>
+<!-- Header -->
+<div class="header-bar">
+<div class="header-stripes"></div>
+</div>
+<!-- Content -->
+<div class="page-content">
+<h1 class="methodology-title">Product Concept &amp; Structure</h1>
+<h2 class="methodology-subtitle">「AIが伴走する、自分と人間関係のための日記」</h2>
+<div class="content-wrapper">
+<!-- Left Column -->
+<div class="methodology-left">
+<!-- First Wheel: Introspection Support -->
+<div class="relative">
+<div class="method-tab">
+<div class="icon-circle">
+<i class="fas fa-brain text-white text-xl"></i>
+</div>AIとの対話：自分の見つめ直し</div><div class="method-text">
+<p>ユーザーの投稿に対し、AIが数秒後・数日後・数週間後に「リプライ」を投げかけます。SNS感覚でチャットできるから、習慣化が続く。感情の深掘りや自己理解を促し、孤独感の根本にある内面的課題へアプローチする継続的なメンタルケアを実現します。
+                            </p>
+</div>
+</div>
+<!-- Second Wheel: Relationship Support -->
+<div class="relative" style="transform: translate(0px, -33.9823px);">
+<div class="method-tab">
+<div class="icon-circle">
+<i class="fas fa-user-friends text-white text-xl"></i>
+</div>：関係性支援
+                        </div>
+<div class="method-text">
+<p>
+                                「@メンション」で人物情報を、「#ハッシュタグ」で出来事を整理・蓄積します。過去の会話や感情の記録に基づき、AIが「あの人と次に何を話すべきか」を提案。希薄になりがちな他者とのつながりをサポートします。
+                            </p>
+</div>
+</div>
+</div>
+<!-- Right Column -->
+<div class="methodology-right">
+<div class="image-container">
+<img alt="Person using smartphone app for connection and reflection" src="https://page.gensparksite.com/slides_images/b1a4d3134ed1acc647682ff480654445.webp" data-height-listener-added="true">
+</div>
+<!-- Wave Pattern -->
+<div class="wave-pattern">
+<svg fill="none" height="70" viewBox="0 0 150 60" width="180" xmlns="http://www.w3.org/2000/svg">
+<path d="M0 50 Q 18.75 40, 37.5 50 Q 56.25 60, 75 50 Q 93.75 40, 112.5 50 Q 131.25 60, 150 50" stroke="#e5e7eb" stroke-width="2"></path>
+<path d="M0 40 Q 18.75 30, 37.5 40 Q 56.25 50, 75 40 Q 93.75 30, 112.5 40 Q 131.25 50, 150 40" stroke="#e5e7eb" stroke-width="2"></path>
+<path d="M0 30 Q 18.75 20, 37.5 30 Q 56.25 40, 75 30 Q 93.75 20, 112.5 30 Q 131.25 40, 150 30" stroke="#e5e7eb" stroke-width="2"></path>
+</svg>
+</div>
+</div>
+</div>
+</div>
+<!-- Footer -->
+<div class="footer-bar">
+<div class="footer-stripes"></div>
+</div>
+</div>
+
+</body></html>

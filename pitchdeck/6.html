@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html data-theme="light" lang="ja" style=""><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>Recall &amp; Connect - Summary</title>
+<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+        body {
+            font-family: 'Noto Sans JP', 'Arial', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+        .slide-container {
+            width: 1280px;
+            height: 720px;
+            overflow: hidden;
+            position: relative;
+            background-color: white;
+            display: flex;
+            flex-direction: column;
+        }
+        .header-bar {
+            height: 80px;
+            background-color: #17a7b8;
+            position: relative;
+            flex-shrink: 0;
+        }
+        .header-stripes {
+            position: absolute;
+            right: 140px;
+            top: 20px;
+            width: 60px;
+            height: 40px;
+        }
+        .header-stripes::before, 
+        .header-stripes::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 40px;
+            background-color: white;
+            transform: skew(-30deg);
+        }
+        .header-stripes::before {
+            left: 0;
+        }
+        .header-stripes::after {
+            left: 30px;
+        }
+        .footer-bar {
+            height: 60px;
+            background-color: #17a7b8;
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            z-index: 10;
+        }
+        .footer-bar::before {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 60px;
+            height: 60px;
+            background-color: #e5e7eb;
+        }
+        .footer-stripes {
+            position: absolute;
+            left: 60px;
+            bottom: 20px;
+            width: 60px;
+            height: 20px;
+        }
+        .footer-stripes::before, 
+        .footer-stripes::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background-color: white;
+            transform: skew(-30deg);
+        }
+        .footer-stripes::before {
+            left: 0;
+        }
+        .footer-stripes::after {
+            left: 30px;
+        }
+        .dot-pattern {
+            position: absolute;
+            top: 0;
+            left: 0;
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            grid-gap: 12px;
+            padding: 20px;
+            z-index: 0;
+        }
+        .dot {
+            width: 4px;
+            height: 4px;
+            background-color: #17a7b8;
+            border-radius: 50%;
+        }
+        .square-patterns {
+            position: absolute;
+            z-index: 1;
+        }
+        .square-big {
+            width: 60px;
+            height: 60px;
+            background-color: #17a7b8;
+            border-radius: 8px;
+            position: absolute;
+        }
+        .square-medium {
+            width: 40px;
+            height: 40px;
+            background-color: #0d525a;
+            border-radius: 6px;
+            position: absolute;
+        }
+        .square-small {
+            width: 30px;
+            height: 30px;
+            background-color: #17a7b8;
+            border-radius: 4px;
+            position: absolute;
+        }
+        .square-tiny {
+            width: 20px;
+            height: 20px;
+            background-color: #e5e7eb;
+            border-radius: 3px;
+            position: absolute;
+        }
+        .content-area {
+            flex: 1;
+            padding: 40px 50px;
+            position: relative;
+            z-index: 5;
+            display: flex;
+            flex-direction: column;
+        }
+        .page-title {
+            color: #0d525a;
+            font-size: 48px;
+            font-weight: 700;
+            margin-bottom: 30px;
+            margin-top: 10px;
+        }
+        .info-card {
+            background-color: #17a7b8;
+            color: white;
+            border-radius: 15px;
+            padding: 20px 25px;
+            margin-bottom: 20px;
+            width: 100%;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+        .card-title {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+        }
+        .card-icon {
+            margin-right: 15px;
+            width: 30px;
+            text-align: center;
+        }
+        .card-text {
+            font-size: 16px;
+            line-height: 1.6;
+        }
+        .content-wrapper {
+            display: flex;
+            flex: 1;
+            align-items: flex-start;
+        }
+        .content-left {
+            width: 50%;
+            padding-right: 30px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .content-right {
+            width: 50%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding-bottom: 20px;
+        }
+        .image-container {
+            width: 100%;
+            height: 420px;
+            overflow: hidden;
+            border-radius: 15px;
+            position: relative;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        .image-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        ul.dashed-list {
+            list-style-type: none;
+            padding-left: 0;
+        }
+        ul.dashed-list li {
+            position: relative;
+            padding-left: 1.2em;
+            margin-bottom: 0.3em;
+        }
+        ul.dashed-list li::before {
+            content: "-";
+            position: absolute;
+            left: 0;
+        }
+    </style>
+</head>
+<body style="">
+<div class="slide-container">
+<!-- Square Patterns Top Right -->
+<div class="square-patterns" style="right: 0; top: 80px;">
+<div class="square-medium" style="right: 20px; top: 0;"></div>
+<div class="square-small" style="right: 70px; top: 20px;"></div>
+<div class="square-tiny" style="right: 50px; top: 40px;"></div>
+<div class="square-tiny" style="right: 0; top: 50px;"></div>
+</div>
+<!-- Square Patterns Bottom Right -->
+<div class="square-patterns" style="right: 50px; bottom: 120px;">
+<div class="square-medium" style="right: 0; bottom: 0;"></div>
+<div class="square-small" style="right: 50px; bottom: 20px;"></div>
+<div class="square-tiny" style="right: 20px; bottom: 50px;"></div>
+</div>
+<!-- Dot Pattern Top Left -->
+<div class="dot-pattern">
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+<div class="dot"></div>
+</div>
+<!-- Header -->
+<div class="header-bar">
+<div class="header-stripes"></div>
+</div>
+<!-- Content -->
+<div class="content-area" style="transform: translate(3.39823px, -32.8495px);">
+<h1 class="page-title">まとめ：ロードマップと差別化</h1>
+<div class="content-wrapper">
+<!-- Left Column -->
+<div class="content-left">
+<!-- Card 1: Roadmap -->
+<div class="info-card">
+<div class="card-title">
+<div class="card-icon">
+<i class="fas fa-map-signs text-white text-xl"></i>
+</div>
+<div>今後のロードマップ</div>
+</div>
+<div class="card-text">
+<ul class="dashed-list">
+<li><strong>MVP (ハッカソン)</strong>：日記投稿・即時AI返信・人物カード</li>
+<li><strong>v1.0 (〜3ヶ月)</strong>：遅延返信 (Scheduled Job)・DB永続化</li>
+<li><strong>v1.1 (〜6ヶ月)</strong>：感情分析ダッシュボード・レポート</li>
+<li><strong>v2.0 (〜1年)</strong>：音声入力・ウェアラブル連携・医療機関連携</li>
+</ul>
+</div>
+</div>
+<!-- Card 2: Differentiation -->
+<div class="info-card">
+<div class="card-title">
+<div class="card-icon">
+<i class="fas fa-gem text-white text-xl"></i>
+</div>
+<div>競合との差別化</div>
+</div>
+<div class="card-text">
+<p class="mb-2">既存の「記録」や「発信」ツールとは一線を画す価値を提供します。</p>
+<ul class="list-disc pl-5">
+<li><strong>内省 × 関係性管理</strong>：自己理解と他者理解の循環</li>
+<li><strong>AIによる時差返信</strong>：継続的なメンタルケアと気づき</li>
+<li><strong>多言語対応</strong>：日・中・韓ネイティブ対応</li>
+</ul>
+</div>
+</div>
+</div>
+<!-- Right Column -->
+<div class="content-right">
+<div class="image-container">
+<img alt="Team collaboration and future vision" src="https://page.gensparksite.com/slides_images/f816544c104b015aa4f3e615f5d4bfff.webp" data-height-listener-added="true">
+</div>
+</div>
+</div>
+</div>
+<!-- Footer -->
+<div class="footer-bar">
+<div class="footer-stripes"></div>
+</div>
+</div>
+
+</body></html>

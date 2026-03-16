@@ -1,8 +1,72 @@
 'use server';
 
-import type { Conversation, Person } from '@/lib/types';
+import type { Conversation, Person, DiaryPost, Note } from '@/lib/types';
 import { cookies } from 'next/headers';
 import { GoogleGenAI, Type } from '@google/genai';
+
+const MODELS = ['gemini-2.5-flash'];
+
+const DEFAULT_PERSONAS_JA = [
+  { name: 'さくら', icon: 'flower', attribute: '花好きOL', instruction: '返信は花や自然に関する視点から返信してください。' },
+  { name: 'たびこ', icon: 'compass', attribute: '旅人', instruction: '返信は旅や冒険に関する視点から返信してください。' },
+  { name: 'ゴローちゃん', icon: 'chef', attribute: '美食家', instruction: '返信は食べ物や料理に関する視点から返信してください。' },
+  { name: 'ﾈｺと和解せよ', icon: 'cat', attribute: '猫好き', instruction: '返信は猫や動物に関する視点から返信してください。' },
+  { name: '金ロー少年', icon: 'film', attribute: '映画垢', instruction: '返信は映画や作品に関する視点から返信してください。' },
+  { name: '早く言いたい', icon: 'smile', attribute: '1日1あるある', instruction: '返信は日常のあるあるネタとして返信してください。' },
+  { name: 'りきゅー', icon: 'leaf', attribute: '短歌', instruction: '返信は必ず短歌形式（5-7-5-7-7）で詠んでください。' },
+  { name: 'マッスル森本', icon: 'activity', attribute: '筋トレ', instruction: '返信は筋トレやフィットネスに関する視点から返信してください。' },
+  { name: '推しは酸素', icon: 'star', attribute: '推し活', instruction: '返信は推し活や推しに関する視点から返信してください。' },
+  { name: 'しおり', icon: 'coffee', attribute: '癒やし', instruction: '返信は優しく癒やしの視点から返信してください。' },
+];
+
+const DEFAULT_PERSONAS_EN = [
+  { name: 'Sakura', icon: 'flower', attribute: 'Flower lover', instruction: 'Reply from a perspective of flowers and nature.' },
+  { name: 'Tabi', icon: 'compass', attribute: 'Traveler', instruction: 'Reply from a perspective of travel and adventure.' },
+  { name: 'Goro', icon: 'chef', attribute: 'Foodie', instruction: 'Reply from a perspective of food and cooking.' },
+  { name: 'Neko', icon: 'cat', attribute: 'Cat lover', instruction: 'Reply from a perspective of cats and animals.' },
+  { name: 'Kinro', icon: 'film', attribute: 'Movie buff', instruction: 'Reply from a perspective of movies and films.' },
+  { name: 'Aruaru', icon: 'smile', attribute: 'Daily humor', instruction: 'Reply with daily life humor and relatable moments.' },
+  { name: 'Rikyu', icon: 'leaf', attribute: 'Poet', instruction: 'Reply in tanka format (5-7-5-7-7).' },
+  { name: 'Muscle', icon: 'activity', attribute: 'Fitness', instruction: 'Reply from a perspective of fitness and training.' },
+  { name: 'Oshi', icon: 'star', attribute: 'Fan', instruction: 'Reply from a perspective of fan culture and idols.' },
+  { name: 'Shiori', icon: 'coffee', attribute: 'Healing', instruction: 'Reply with a gentle and healing perspective.' },
+];
+
+async function callGemini(apiKey: string, params: { contents: string; config?: object }) {
+  const ai = new GoogleGenAI({ apiKey });
+  const errors: any[] = [];
+  for (const model of MODELS) {
+    try {
+      console.log(`Attempting to call model: ${model}`);
+      return await ai.models.generateContent({ model, ...params });
+    } catch (e: any) {
+      const msg = e.message ?? '';
+      const status = e.status ?? 0;
+      errors.push({ model, status, message: msg });
+      console.error(`Model ${model} failed:`, { status, message: msg });
+      if (msg.includes('503') || msg.includes('UNAVAILABLE') || msg.includes('high demand') || status === 429) continue;
+      throw e;
+    }
+  }
+  console.error('All models failed:', errors);
+  throw new Error('All models unavailable. Please try again later.');
+}
+
+async function getApiKey() {
+  const cookieStore = await cookies();
+  return cookieStore.get('gemini_api_key')?.value;
+}
+
+async function getUserName() {
+  const cookieStore = await cookies();
+  return cookieStore.get('user_name')?.value || 'ユーザー';
+}
+
+function extractHashtags(content: string): string[] {
+  const regex = /#[\w\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]+/g;
+  const matches = content.match(regex) || [];
+  return matches.map(tag => tag.slice(1));
+}
 
 export async function saveApiKeyAction(key: string) {
   const cookieStore = await cookies();
@@ -13,24 +77,263 @@ export async function saveApiKeyAction(key: string) {
   }
 }
 
+export async function saveUserNameAction(name: string) {
+  const cookieStore = await cookies();
+  if (name) {
+    cookieStore.set('user_name', name, { path: '/', maxAge: 60 * 60 * 24 * 365, httpOnly: true, sameSite: 'lax' });
+  } else {
+    cookieStore.delete('user_name');
+  }
+}
+
+export async function saveUserIconAction(icon: string) {
+  const cookieStore = await cookies();
+  if (icon) {
+    cookieStore.set('user_icon', icon, { path: '/', maxAge: 60 * 60 * 24 * 365, httpOnly: true, sameSite: 'lax' });
+  } else {
+    cookieStore.delete('user_icon');
+  }
+}
+
 export async function getApiKeyStatusAction(): Promise<boolean> {
   const cookieStore = await cookies();
   return !!cookieStore.get('gemini_api_key')?.value;
 }
 
+export async function generateInitialPostsAction(locale = 'ja') {
+  const defaultPostsJa = [
+    '今日は資料作りで残業続きだったから、ご褒美にデパ地下の限定スイーツ買っちゃった🍰✨ 奮発した分、一口一口が至福…！明日も頑張るぞ〜！ #ご自愛推進部 #小さな幸せ',
+    '散歩中に見つけた、路地裏の小さなパン屋さん🍞 外観も可愛いし、焼きたての香りがたまらん…！朝活、最高です😊🌸 #週末の旅人 #ご近所開拓',
+    '冷蔵庫の野菜室にピーマンとナスが残ってたから、麻婆ナス風に炒めてみたんだけど…あれ、意外と本格的な味になった！ごはんがススム🍚🥢 #ズボラ飯 #自炊記録',
+    '人間がネコを飼うんじゃない、人間は所詮ネコを飼うことを許可されている下位存在だということを自覚しなくてはいけない #動物の癒やし #猫のいる暮らし',
+    '昨日サブスクで見た映画、序盤からめちゃくちゃでっけ〜声で泣いてしまった😭 ほんとしんどくて最悪で最高 #映画鑑賞 #泣ける映画',
+    '電車の乗換駅で「2分後発車」って表示されてるのに、目の前でドアが閉まる時の絶望感、わかる人いますか、っていねーか、はは😇 #2分後ちゃうんかい #あるある',
+    '朝晩の 風に纏いし 虫の音や 去りゆく候の 月も滲みて #季節の移ろい #秋の気配',
+    '今日から「寝る前5分ストレッチ」始めてみた！💪 最初は体が硬いけど、続けていれば少しは柔らかくなるかな…？小さなことからコツコツと✨ #自分磨き #宅トレ初心者',
+    'てやが表紙の雑誌、無事にゲットできたー！😭🙏✨ 圧倒的"""美"""すぎてページをめくる手が震える この世に生まれてきてくれて、最高の笑顔を届けてくれて、本当にありがとうな BIGLOVE____ #推し活 #最高の推し',
+    '今日も一日、お疲れ様でした。頑張った自分を労って、温かい飲み物でも飲みながらゆっくり休んでくださいね。明日もきっと良い日になりますように☕️🌙 #優しい時間 #お疲れ様',
+  ];
+
+  const defaultPostsEn = [
+    'Worked late on reports today, so I treated myself to a limited edition dessert from the department store 🍰✨ Worth every penny - each bite is bliss...! Ready to tackle tomorrow! #SelfCare #SmallHappiness',
+    'Found a cute little bakery tucked away on a side street during my walk 🍞 The exterior is adorable and the fresh-baked aroma is irresistible...! Morning activity at its finest 😊🌸 #WeekendExplorer #LocalDiscovery',
+    'Had leftover peppers and eggplant in the fridge, so I tried making mapo eggplant stir-fry... and somehow it turned out surprisingly authentic! Rice goes perfectly with it 🍚🥢 #CasualCooking #CookingDiary',
+    'Humans don\'t own cats, humans are merely permitted to serve cats as subordinate beings. This is the truth I must accept. 🐱☀️ #AnimalHealing #CatsOfTwitter',
+    'Watched a movie on a streaming service yesterday and cried so hard from the beginning 😭 It was so intense and heartbreaking yet somehow perfect #MovieNight #CryingAtMovies',
+    'Does anyone else know that feeling when the train door closes right in front of you even though it says "2 minutes until departure"? 😇 I always seem to miss it... #Relatable #TrainStruggles',
+    'Morning and evening breezes carry the sound of insects, the passing season, and the fading moonlight... #SeasonalShift #AutumnVibes',
+    'Started doing "5-minute pre-sleep stretches" today! 💪 My body is stiff at first, but if I keep it up maybe I\'ll get more flexible...? Small steps, steady progress ✨ #SelfImprovement #HomeWorkout',
+    'Finally got the magazine with my favorite celebrity on the cover! 😭🙏✨ So beautiful my hands shake turning the pages...! Thank you for being born into this world, for that amazing smile, truly... Your existence is a miracle...! #FanSupport #MyFavorite',
+    'You did your best today. Take care of yourself with a warm drink and some rest. Tomorrow will be a good day too ☕️🌙 #GentleTime #YouDidGreat',
+  ];
+
+  const isEnglish = locale === 'en';
+  const personas = isEnglish ? DEFAULT_PERSONAS_EN : DEFAULT_PERSONAS_JA;
+  const defaultPosts = isEnglish ? defaultPostsEn : defaultPostsJa;
+
+  return { posts: defaultPosts.map((content, i) => ({ content, persona: personas[i] })) };
+}
+
+export async function generateInitialDummyRepliesAction(locale = 'ja') {
+  const apiKey = await getApiKey();
+  if (!apiKey) return { replies: [] };
+
+  const language = locale === 'en' ? 'English' : '日本語';
+  const prompt = locale === 'en' 
+    ? `Generate 3 example replies to a typical diary entry in English. Each reply should be 50-80 characters, include empathy and a question. Return in JSON format: { "replies": ["reply1", "reply2", "reply3"] }`
+    : `日本語で、一般的な日記の内容に対する返信例を3件生成してください。各返信は50〜80文字程度で、共感と質問を含めてください。JSON形式で返してください: { "replies": ["返信1", "返信2", "返信3"] }`;
+
+  try {
+    const response = await callGemini(apiKey, {
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            replies: { type: Type.ARRAY, items: { type: Type.STRING } },
+          },
+          required: ['replies'],
+        },
+      },
+    });
+    const parsed = JSON.parse(response.text ?? '{}');
+    return { replies: parsed.replies ?? [] };
+  } catch (e: any) {
+    return { replies: [] };
+  }
+}
+
+export async function generateDiaryReplyAction(content: string, locale = 'ja', conversationContext?: { originalPost: string; previousReplies: Array<{ persona: string; content: string }> }, respondingPersonaName?: string, customPersonas?: any[]) {
+  const apiKey = await getApiKey();
+  if (!apiKey) {
+    console.error('No API key found');
+    return { reply: '', error: 'Missing API key.' };
+  }
+
+  const isEnglish = locale === 'en';
+  let personas = customPersonas && customPersonas.length > 0 ? customPersonas : (isEnglish ? DEFAULT_PERSONAS_EN : DEFAULT_PERSONAS_JA);
+  
+  try {
+    const isJsonRequest = isEnglish ? content.includes('6 different replies') : content.includes('6つの異なる返信');
+    
+    if (isJsonRequest) {
+      const cleanContent = isEnglish ? content.split('\n\n6 different')[0] : content.split('\n\n6つの')[0];
+      const personasList = personas.map(p => `${p.name} (${p.attribute})`).join(', ');
+      const prompt = isEnglish
+        ? `Generate 6 different replies following these rules:\n- Reply in English\n- Each persona should respond based on their attribute and perspective\n- Show empathy and acceptance (don't criticize)\n- Ask questions to deepen the conversation\n- Keep each reply under 100 characters\n- Each reply must include a persona name and icon\nAvailable personas: ${personasList}\nReturn in JSON format: { "replies": [{"content": "reply1", "personaName": "name1", "personaIcon": "icon1"}, ...] }\nPersona icon options: smile, flower, compass, chef, cat, film, leaf, activity, star, coffee\n\nDiary content:\n${cleanContent}`
+        : `以下のルールで6つの異なる返信を生成してください：\n- 日本語で返信する\n- 各ペルソナはその属性と視点に基づいて返信する\n- 共感・受容を示す（批判しない）\n- 話を深掘りする質問を投げかける\n- 各返信は100文字以内で簡潔に\n- 各返信にはペルソナ名とアイコンを含める\n利用可能なペルソナ: ${personasList}\nJSON形式で返してください: { "replies": [{"content": "返信1", "personaName": "名前1", "personaIcon": "icon1"}, ...] }\nペルソナアイコンオプション: smile, flower, compass, chef, cat, film, leaf, activity, star, coffee\n\n日記の内容：\n${cleanContent}`;
+
+      const response = await callGemini(apiKey, {
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              replies: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    content: { type: Type.STRING },
+                    personaName: { type: Type.STRING },
+                    personaIcon: { type: Type.STRING },
+                  },
+                  required: ['content', 'personaName', 'personaIcon'],
+                },
+              },
+            },
+            required: ['replies'],
+          },
+        },
+      });
+      const text = response.text?.trim() ?? '';
+      console.log('JSON response:', text);
+      return { reply: text };
+    } else {
+      const personasList = personas.map(p => `${p.name} (${p.attribute})`).join(', ');
+      
+      // Extract mentioned personas from content (both bracket formats)
+      const mentionRegex = isEnglish ? /\[([^\]]+)\]/g : /【([^】]+)】/g;
+      const mentionedNames = new Set<string>();
+      let match;
+      while ((match = mentionRegex.exec(content)) !== null) {
+        mentionedNames.add(match[1]);
+      }
+      
+      // Also check for persona names in plain text (80% chance)
+      const textMentionedNames = new Set<string>();
+      personas.forEach(persona => {
+        if (content.includes(persona.name) && Math.random() < 0.8) {
+          textMentionedNames.add(persona.name);
+        }
+      });
+      
+      // Combine both sets
+      mentionedNames.forEach(name => textMentionedNames.add(name));
+      
+      // Determine which personas should respond with priority
+      const respondingPersonas: string[] = [];
+      
+      // Priority 1: Mentioned personas (from both bracket and text)
+      textMentionedNames.forEach(name => {
+        if (personas.some(p => p.name === name) && name !== respondingPersonaName) {
+          respondingPersonas.push(name);
+        }
+      });
+      
+      // Priority 2: Current responding persona (if not already added)
+      if (respondingPersonaName && !respondingPersonas.includes(respondingPersonaName)) {
+        respondingPersonas.push(respondingPersonaName);
+      }
+      
+      // If no personas determined yet, use the responding persona or a random one
+      if (respondingPersonas.length === 0) {
+        if (respondingPersonaName) {
+          respondingPersonas.push(respondingPersonaName);
+        } else {
+          respondingPersonas.push(personas[Math.floor(Math.random() * personas.length)].name);
+        }
+      }
+      
+      // Generate replies for each responding persona
+      const replies = [];
+      for (const personaName of respondingPersonas) {
+        const persona = personas.find(p => p.name === personaName);
+        if (!persona) continue;
+        
+        const attributeInstruction = persona.instruction || '';
+        const personaConstraint = isEnglish
+          ? `\n\nIMPORTANT CONSTRAINTS:\n- You MUST respond ONLY as ${personaName}\n- Do not choose a different persona\n- Use ${personaName}'s perspective and tone\n- ${attributeInstruction}`
+          : `\n\n【重要な制約】\n- 必ず${personaName}として返信してください\n- 他のペルソナを選ばないでください\n- ${personaName}の視点とトーンを使用する\n- ${attributeInstruction}`;
+        
+        let contextStr = '';
+        if (conversationContext) {
+          contextStr = isEnglish
+            ? `\n\n[Conversation Context]\nOriginal post: ${conversationContext.originalPost}\n\nPrevious replies:\n${conversationContext.previousReplies.map(r => `${r.persona}: ${r.content}`).join('\n')}`
+            : `\n\n【会話の流れ】\n元の投稿: ${conversationContext.originalPost}\n\nこれまでの返信:\n${conversationContext.previousReplies.map(r => `${r.persona}: ${r.content}`).join('\n')}`;
+        }
+        
+        const prompt = isEnglish
+          ? `You MUST respond ONLY as ${personaName}. Do not choose a different persona.\n\nReply following these rules:\n- Reply in English\n- Respond ONLY as ${personaName} - this is MANDATORY\n- Use ${personaName}'s perspective and tone\n- Respond based on the persona's attribute\n- Show empathy and acceptance\n- You MAY mention or address other personas by name in your reply using the format [PersonaName] (e.g., "[PersonaName] what do you think?"), but do NOT reply as them\n- NEVER mention or address yourself\n- Ask only one question to deepen the conversation\n- Keep it under 100 characters\n- This is a REPLY to a previous message, so respond to what was just said\nAvailable personas: ${personasList}\nReturn in JSON format: {"content": "reply", "personaName": "${personaName}", "personaIcon": "icon"}\nPersona icon options: smile, flower, compass, chef, cat, film, leaf, activity, star, coffee\n\nUser's message to reply to:\n${content}${contextStr}${personaConstraint}`
+          : `あなたは必ず${personaName}としてのみ返信してください。他のペルソナを選ばないでください。\n\n以下のルールで返信してください：\n- 日本語で返信する\n- 必ず${personaName}としてのみ返信する。これは必須です\n- ${personaName}の視点とトーンを使用する\n- ペルソナの属性に基づいて返信する\n- 共感・受容を示す\n- 返信内で他のペルソナの名前を出して話しかけることができます。【ペルソナ名】という形式を使用してください（例：「【ペルソナ名】はどう思う？」）が、他のペルソナとして返信してはいけません\n- 自分自身に言及したり、自分自身に話しかけてはいけません\n- 話を深掘りする質問を1つだけ投げかける\n- 100文字以内で簡潔に\n- これは前のメッセージへの返信です\n利用可能なペルソナ: ${personasList}\nJSON形式で返してください: {"content": "返信", "personaName": "${personaName}", "personaIcon": "icon"}\nペルソナアイコンオプション: smile, flower, compass, chef, cat, film, leaf, activity, star, coffee\n\nユーザーのメッセージ（これに返信してください）:\n${content}${contextStr}${personaConstraint}`;
+        
+        try {
+          const response = await callGemini(apiKey, {
+            contents: prompt,
+            config: {
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  content: { type: Type.STRING },
+                  personaName: { type: Type.STRING },
+                  personaIcon: { type: Type.STRING },
+                },
+                required: ['content', 'personaName', 'personaIcon'],
+              },
+            },
+          });
+          const text = response.text?.trim() ?? '';
+          if (text) {
+            replies.push(text);
+          }
+        } catch (e) {
+          console.error(`Failed to generate reply for ${personaName}:`, e);
+        }
+      }
+      
+      // Return all replies in the expected format
+      if (replies.length > 1) {
+        return { reply: JSON.stringify({ replies: replies.map(r => {
+          try {
+            return JSON.parse(r);
+          } catch {
+            return { content: r, personaName: '', personaIcon: '' };
+          }
+        }) }) };
+      } else if (replies.length === 1) {
+        return { reply: replies[0] };
+      } else {
+        return { reply: '', error: 'No replies generated' };
+      }
+    }
+  } catch (e: any) {
+    console.error('Error in generateDiaryReplyAction:', e);
+    return { reply: '', error: e.message };
+  }
+}
+
 export async function translateTextAction(text: string, locale: string) {
-  const cookieStore = await cookies();
-  const apiKey = cookieStore.get('gemini_api_key')?.value || process.env.GEMINI_API_KEY;
+  const apiKey = await getApiKey();
 
   if (!apiKey) return { error: 'Missing API key.' };
 
-  const languageMap: Record<string, string> = { ja: '日本語', zh: '中文', ko: '한국어' };
-  const language = languageMap[locale] ?? '日本語';
+  const language = locale === 'en' ? 'English' : '日本語';
 
-  const ai = new GoogleGenAI({ apiKey });
   try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
+    const response = await callGemini(apiKey, {
       contents: `Translate the following text to ${language}. Output only the translated text, nothing else.\n\n${text}`,
     });
     return { text: response.text?.trim() ?? '' };
@@ -39,60 +342,88 @@ export async function translateTextAction(text: string, locale: string) {
   }
 }
 
-export async function generateTopicSuggestionsAction(person: Person, conversations: Conversation[], locale = 'ja') {
-  const cookieStore = await cookies();
-  const apiKey = cookieStore.get('gemini_api_key')?.value || process.env.GEMINI_API_KEY;
+export async function generatePersonSummaryAction(person: PersonMention, posts: DiaryPost[], locale = 'ja') {
+  const apiKey = await getApiKey();
 
   if (!apiKey) {
     return { error: 'Missing API key. Please set your Gemini API key in Settings.' };
   }
 
-  const ai = new GoogleGenAI({ apiKey });
-
-  const languageMap: Record<string, string> = { ja: '日本語', zh: '中文', ko: '한국어' };
-  const language = languageMap[locale] ?? '日本語';
-
-  const conversationHistory = conversations.map(c =>
-    `Date: ${c.date}\nSummary: ${c.summary}\nTopics: ${c.tags.join(', ')}\nSentiment: ${c.sentiment}`
-  ).join('\n---\n');
-
-  const prompt = `You are an expert conversation analyst and social coach.
-Analyze the past conversation history with "${person.name}" and suggest 3-5 personalized topics for the next conversation.
-Respond entirely in ${language}. Both the topic and reason must be written in ${language}.
-
-Past conversations:
-${conversationHistory}`;
+  const isEnglish = locale === 'en';
+  const now = Date.now();
+  
+  // Build conversation text with relative dates
+  const conversationText = posts.map(p => {
+    let dateInfo = '';
+    if (p.timestamp) {
+      const diff = now - p.timestamp;
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      if (days === 0) {
+        dateInfo = isEnglish ? '[Today]' : '【今日】';
+      } else if (days === 1) {
+        dateInfo = isEnglish ? '[Yesterday]' : '【昨日】';
+      } else if (days < 7) {
+        dateInfo = isEnglish ? `[${days} days ago]` : `【${days}日前】`;
+      } else if (days < 30) {
+        const weeks = Math.floor(days / 7);
+        dateInfo = isEnglish ? `[${weeks} weeks ago]` : `【${weeks}週間前】`;
+      } else {
+        const months = Math.floor(days / 30);
+        dateInfo = isEnglish ? `[${months} months ago]` : `【${months}ヶ月前】`;
+      }
+    }
+    return `${dateInfo}\n${p.content}`;
+  }).join('\n---\n');
+  
+  const prompt = isEnglish
+    ? `Analyze the following conversation history with ${person.name} and provide:\n1. A brief summary (2-3 sentences) of what topics have been discussed\n2. Key interests or characteristics of this person\n3. 3 suggested topics for the next conversation\n\nIMPORTANT: When summarizing events, consider the post dates. If a post from 3 days ago mentions "yesterday's event", that event occurred 4 days ago. Do NOT specify exact times unless explicitly mentioned in the posts.\n\nConversation history:\n${conversationText}\n\nReturn in JSON format: {"summary": "...", "characteristics": "...", "nextTopics": ["topic1", "topic2", "topic3"]}`
+    : `以下の${person.name}さんとの会話履歴を分析して、以下を提供してください：\n1. これまで話題にした内容の簡潔なサマリー（2-3文）\n2. この人の主な関心事や特徴\n3. 次の会話で話すべき3つのおすすめトピック\n\n重要：イベントを要約する際、投稿日時を考慮してください。3日前の投稿で「昨日の出来事」と言及されていれば、そのイベントは4日前に発生したと判断してください。投稿に明記されていない限り、正確な時間の指定は避けてください。\n\n会話履歴：\n${conversationText}\n\nJSON形式で返してください: {"summary": "...", "characteristics": "...", "nextTopics": ["トピック1", "トピック2", "トピック3"]}`;
 
   try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
+    const response = await callGemini(apiKey, {
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
           properties: {
-            suggestions: {
+            summary: { type: Type.STRING },
+            characteristics: { type: Type.STRING },
+            nextTopics: {
               type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  topic: { type: Type.STRING },
-                  reason: { type: Type.STRING },
-                },
-                required: ['topic', 'reason'],
-              },
+              items: { type: Type.STRING },
             },
           },
-          required: ['suggestions'],
+          required: ['summary', 'characteristics', 'nextTopics'],
         },
       },
     });
-
-    const parsed = JSON.parse(response.text ?? '{}');
-    return { suggestions: parsed.suggestions ?? [] };
+    const text = response.text?.trim() ?? '{}';
+    return JSON.parse(text);
   } catch (e: any) {
-    console.error('Error in generateTopicSuggestionsAction: ', e);
-    return { error: e.message || 'An unexpected error occurred.' };
+    console.error('Error generating person summary:', e);
+    return { error: e.message };
   }
+}
+
+export async function createNoteFromPostsAction(posts: DiaryPost[]): Promise<Note[]> {
+  const noteMap = new Map<string, DiaryPost[]>();
+  
+  posts.forEach(post => {
+    const hashtags = extractHashtags(post.content);
+    hashtags.forEach(tag => {
+      if (!noteMap.has(tag)) {
+        noteMap.set(tag, []);
+      }
+      noteMap.get(tag)!.push(post);
+    });
+  });
+
+  return Array.from(noteMap.entries()).map(([hashtag, notePosts]) => ({
+    id: `note-${hashtag}-${Date.now()}`,
+    hashtag,
+    posts: notePosts,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }));
 }

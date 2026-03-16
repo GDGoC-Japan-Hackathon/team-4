@@ -1,8 +1,10 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Users, Settings, BotMessageSquare } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { Home, Settings, BookMarked, BotMessageSquare } from 'lucide-react';
 import {
   SidebarHeader,
   SidebarMenu,
@@ -13,15 +15,22 @@ import {
 } from '@/components/ui/sidebar';
 import { Separator } from './ui/separator';
 import { Button } from './ui/button';
-import { useTranslations } from 'next-intl';
 
 export default function AppSidebar() {
   const pathname = usePathname();
+  const locale = useLocale();
   const t = useTranslations('nav');
+  const tNotes = useTranslations('notes');
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const menuItems = [
     { href: '/dashboard', label: t('home'), icon: Home },
-    { href: '/people', label: t('people'), icon: Users },
+    { href: '/ai', label: 'AI', icon: BotMessageSquare },
+    { href: '/notes', label: tNotes('title'), icon: BookMarked },
     { href: '/settings', label: t('settings'), icon: Settings },
   ];
 
@@ -29,7 +38,6 @@ export default function AppSidebar() {
     <>
       <SidebarHeader>
         <div className="inline-flex items-center gap-2">
-          <BotMessageSquare className="h-6 w-6 text-primary" />
           <span className="font-headline text-lg font-semibold text-sidebar-foreground">
             ラリノ
           </span>
@@ -40,7 +48,7 @@ export default function AppSidebar() {
           {menuItems.map((item) => (
             <SidebarMenuItem key={item.label}>
               <Button
-                variant={pathname.startsWith(item.href) ? 'secondary' : 'ghost'}
+                variant={mounted && pathname.startsWith(item.href) ? 'secondary' : 'ghost'}
                 className="h-10 w-full justify-start"
                 asChild
               >
@@ -56,7 +64,7 @@ export default function AppSidebar() {
       <SidebarFooter>
         <Separator className="my-2 bg-sidebar-border" />
         <div className="p-2 text-sm text-sidebar-foreground/70">
-          <p>&copy; 2024 Recall & Connect</p>
+          <p>&copy; 2026 Recall & Connect</p>
         </div>
       </SidebarFooter>
     </>

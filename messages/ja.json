@@ -47,7 +47,7 @@
     "date": "日付",
     "pickDate": "日付を選択",
     "content": "何について話しましたか？",
-    "contentPlaceholder": "話した内容...",
+    "contentPlaceholder": "話した内容... @人物名 や #タグ が使えます",
     "emotion": "全体的な感情",
     "emotionPlaceholder": "会話のムードを選択",
     "positive": "ポジティブ",
@@ -61,6 +61,21 @@
     "savedTitle": "会話を保存しました（シミュレーション）",
     "savedDesc": "実際のアプリではデータベースに保存されます。"
   },
+  "feed": {
+    "placeholder": "今日はどんなことがありましたか？ @人物名 や #タグ が使えます",
+    "post": "投稿",
+    "posting": "投稿中...",
+    "aiReplying": "AIが返信中...",
+    "aiName": "Recall AI",
+    "typing": "が入力中です...",
+    "noApiKey": "AIの返信にはSettingsでAPIキーを設定してください。",
+    "replyPlaceholder": "返信する...",
+    "reply": "返信",
+    "showReplies": "返信を表示",
+    "hideReplies": "返信を非表示",
+    "justNow": "たった今",
+    "empty": "まだ投稿がありません。最初の投稿をしてみましょう！"
+  },
   "ai": {
     "title": "AIトピックジェネレーター",
     "generate": "最近の会話からトピックを提案",
@@ -68,6 +83,12 @@
     "placeholder": "ボタンをクリックして会話のアイデアを生成します。",
     "error": "エラーが発生しました",
     "missingKey": "Gemini APIキーがありません。AI機能を有効にするには設定ページで追加してください。"
+  },
+  "notes": {
+    "title": "ノート",
+    "subtitle": "ハッシュタグで投稿を整理",
+    "empty": "ノートはまだありません。ハッシュタグ付きの投稿を作成してください。",
+    "posts": "件の投稿"
   },
   "language": "言語"
 }
