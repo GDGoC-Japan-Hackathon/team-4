@@ -245,7 +245,7 @@ function PostCard({
   post: DiaryPost;
   onReply: (postId: string, text: string) => Promise<void>;
   onDelete: (postId: string) => void;
-  onEdit: (postId: string, content: string) => void;
+  onEdit: (postId: string, content: string, tags?: { mentions: string[], hashtags: string[], suggestedMentions: string[], suggestedHashtags: string[] }) => void;
   aiReplying: boolean;
   aiPreReplying: boolean;
   userName: string;
@@ -260,6 +260,10 @@ function PostCard({
   const [isReplying, setIsReplying] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(post.content);
+  const [editMentions, setEditMentions] = useState<string[]>(post.mentions || []);
+  const [editHashtags, setEditHashtags] = useState<string[]>(post.hashtags || []);
+  const [editSugMentions, setEditSugMentions] = useState<string[]>((post.suggestedMentions || []).filter(m => !(post.mentions || []).includes(m)));
+  const [editSugHashtags, setEditSugHashtags] = useState<string[]>((post.suggestedHashtags || []).filter(h => !(post.hashtags || []).includes(h)));
 
   const handleReply = async () => {
     if (!replyText.trim()) return;
@@ -271,8 +275,34 @@ function PostCard({
 
   const handleEditSave = () => {
     if (editText.trim()) {
-      onEdit(post.id, editText.trim());
+      onEdit(post.id, editText.trim(), {
+        mentions: editMentions,
+        hashtags: editHashtags,
+        suggestedMentions: editSugMentions,
+        suggestedHashtags: editSugHashtags
+      });
       setIsEditing(false);
+    }
+  };
+
+  const handleEditCancel = () => {
+    setEditText(post.content);
+    setEditMentions(post.mentions || []);
+    setEditHashtags(post.hashtags || []);
+    setEditSugMentions(post.suggestedMentions || []);
+    setEditSugHashtags(post.suggestedHashtags || []);
+    setIsEditing(false);
+  };
+
+  const handlePersonNav = (name: string) => {
+    const stored = localStorage.getItem('personMentions');
+    if (stored) {
+      const people = JSON.parse(stored);
+      const found = people.find((p: any) => p.name === name || (p.aliases && p.aliases.includes(name)));
+      if (found) {
+        router.push('/people/' + found.id);
+        return;
+      }
     }
   };
 
@@ -327,8 +357,33 @@ function PostCard({
                 rows={4}
                 className="w-full"
               />
+              <div className="border rounded-md p-3 bg-muted/30">
+                <p className="text-xs font-semibold mb-2">タグの編集 (クリックで採用/未採用の切り替え)</p>
+                <div className="flex flex-wrap gap-2">
+                  {editMentions.map(m => (
+                    <button key={'em-'+m} onClick={() => { setEditMentions(p => p.filter(x => x !== m)); setEditSugMentions(p => [...p, m]); }} className="text-sm bg-blue-50 text-blue-700 border border-blue-200 rounded px-2 py-1">
+                      @{m} ×
+                    </button>
+                  ))}
+                  {editHashtags.map(h => (
+                    <button key={'eh-'+h} onClick={() => { setEditHashtags(p => p.filter(x => x !== h)); setEditSugHashtags(p => [...p, h]); }} className="text-sm bg-green-50 text-green-700 border border-green-200 rounded px-2 py-1">
+                      #{h} ×
+                    </button>
+                  ))}
+                  {editSugMentions.map(m => (
+                    <button key={'esm-'+m} onClick={() => { setEditSugMentions(p => p.filter(x => x !== m)); setEditMentions(p => [...p, m]); }} className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 opacity-60 hover:opacity-100">
+                      @{m} +
+                    </button>
+                  ))}
+                  {editSugHashtags.map(h => (
+                    <button key={'esh-'+h} onClick={() => { setEditSugHashtags(p => p.filter(x => x !== h)); setEditHashtags(p => [...p, h]); }} className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 opacity-60 hover:opacity-100">
+                      #{h} +
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="flex gap-2 justify-end">
-                <Button size="sm" variant="outline" onClick={() => setIsEditing(false)}>
+                <Button size="sm" variant="outline" onClick={handleEditCancel}>
                   キャンセル
                 </Button>
                 <Button size="sm" onClick={handleEditSave}>
@@ -346,9 +401,9 @@ function PostCard({
                   {post.mentions?.map(mention => (
                     <button 
                       key={`m-${mention}`}
-                      onClick={(e) => { e.stopPropagation(); onRejectTag?.(post.id, 'mention', mention); }}
-                      className="text-sm bg-blue-50 text-blue-700 rounded px-2 py-1 hover:bg-blue-100 transition-colors"
-                      title="クリックして未採用にする"
+                      onClick={(e) => { e.stopPropagation(); handlePersonNav(mention); }}
+                      className="text-sm bg-blue-50 text-blue-700 rounded px-2 py-1 hover:bg-blue-100"
+                      title="詳細を見る"
                     >
                       @{mention}
                     </button>
@@ -356,32 +411,30 @@ function PostCard({
                   {post.hashtags?.map(tag => (
                     <button 
                       key={`h-${tag}`}
-                      onClick={(e) => { e.stopPropagation(); onRejectTag?.(post.id, 'hashtag', tag); }}
-                      className="text-sm bg-green-50 text-green-700 rounded px-2 py-1 hover:bg-green-100 transition-colors"
-                      title="クリックして未採用にする"
+                      onClick={(e) => { e.stopPropagation(); router.push('/notes/' + tag); }}
+                      className="text-sm bg-green-50 text-green-700 rounded px-2 py-1 hover:bg-green-100"
+                      title="ノートを見る"
                     >
                       #{tag}
                     </button>
                   ))}
-                  {post.suggestedMentions?.map(mention => (
-                    <button 
+                  {post.suggestedMentions?.filter(m => !(post.mentions || []).includes(m)).map(mention => (
+                    <span 
                       key={`sug-m-${mention}`}
-                      onClick={(e) => { e.stopPropagation(); onApproveTag?.(post.id, 'mention', mention); }}
-                      className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 hover:bg-gray-200 transition-colors"
-                      title="クリックして採用"
+                      className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-default"
+                      title="未採用のタグ（編集で採用できます）"
                     >
                       @{mention}
-                    </button>
+                    </span>
                   ))}
-                  {post.suggestedHashtags?.map(tag => (
-                    <button 
+                  {post.suggestedHashtags?.filter(h => !(post.hashtags || []).includes(h)).map(tag => (
+                    <span 
                       key={`sug-h-${tag}`}
-                      onClick={(e) => { e.stopPropagation(); onApproveTag?.(post.id, 'hashtag', tag); }}
-                      className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 hover:bg-gray-200 transition-colors"
-                      title="クリックして採用"
+                      className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-default"
+                      title="未採用のタグ（編集で採用できます）"
                     >
                       #{tag}
-                    </button>
+                    </span>
                   ))}
                 </div>
               )}
@@ -681,8 +734,8 @@ export default function DiaryFeed() {
               ...p,
               mentions: newMentions,
               hashtags: newHashtags,
-              suggestedMentions: analysis.mentions || [],
-              suggestedHashtags: analysis.hashtags || []
+              suggestedMentions: (analysis.mentions || []).filter((m: string) => !newMentions.includes(m)),
+              suggestedHashtags: (analysis.hashtags || []).filter((h: string) => !newHashtags.includes(h))
             };
           }
           return p;
@@ -834,8 +887,8 @@ export default function DiaryFeed() {
               ...p,
               mentions: newMentions,
               hashtags: newHashtags,
-              suggestedMentions: analysis.mentions || [],
-              suggestedHashtags: analysis.hashtags || []
+              suggestedMentions: (analysis.mentions || []).filter((m: string) => !newMentions.includes(m)),
+              suggestedHashtags: (analysis.hashtags || []).filter((h: string) => !newHashtags.includes(h))
             };
           }
           return p;
@@ -1031,7 +1084,12 @@ export default function DiaryFeed() {
           post={post}
           onReply={handleReply}
           onDelete={(postId) => updateAndSavePosts(prev => prev.filter(p => p.id !== postId))}
-          onEdit={(postId, content) => updateAndSavePosts(prev => prev.map(p => p.id === postId ? { ...p, content } : p))}
+          onEdit={(postId, content, tags) => updateAndSavePosts(prev => prev.map(p => {
+            if (p.id === postId) {
+              return tags ? { ...p, content, ...tags } : { ...p, content };
+            }
+            return p;
+          }))}
           aiReplying={hasTask(post.id, 'replying')}
           aiPreReplying={aiPreReplyingId === post.id}
           userName={userName}

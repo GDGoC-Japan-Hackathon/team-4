@@ -204,6 +204,17 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
     });
   };
 
+  const handlePersonNav = (name: string) => {
+    const stored = localStorage.getItem('personMentions');
+    if (stored) {
+      const people = JSON.parse(stored);
+      const found = people.find((p: any) => p.name === name || (p.aliases && p.aliases.includes(name)));
+      if (found) {
+        router.push('/people/' + found.id);
+      }
+    }
+  };
+
   const handleApproveTag = (type: 'mention' | 'hashtag', value: string) => {
     if (!post) return;
     updatePostState(prev => {
@@ -517,9 +528,9 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
                 {post.mentions?.map(mention => (
                   <button 
                     key={`m-${mention}`}
-                    onClick={(e) => { e.stopPropagation(); handleRejectTag('mention', mention); }}
-                    className="text-sm bg-blue-50 text-blue-700 rounded px-2 py-1 hover:bg-blue-100 transition-colors"
-                    title="クリックして未採用にする"
+                    onClick={(e) => { e.stopPropagation(); handlePersonNav(mention); }}
+                    className="text-sm bg-blue-50 text-blue-700 rounded px-2 py-1 hover:bg-blue-100"
+                    title="詳細を見る"
                   >
                     @{mention}
                   </button>
@@ -527,32 +538,30 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
                 {post.hashtags?.map(tag => (
                   <button 
                     key={`h-${tag}`}
-                    onClick={(e) => { e.stopPropagation(); handleRejectTag('hashtag', tag); }}
-                    className="text-sm bg-green-50 text-green-700 rounded px-2 py-1 hover:bg-green-100 transition-colors"
-                    title="クリックして未採用にする"
+                    onClick={(e) => { e.stopPropagation(); router.push('/notes/' + tag); }}
+                    className="text-sm bg-green-50 text-green-700 rounded px-2 py-1 hover:bg-green-100"
+                    title="ノートを見る"
                   >
                     #{tag}
                   </button>
                 ))}
-                {post.suggestedMentions?.map(mention => (
-                  <button 
+                {post.suggestedMentions?.filter(m => !(post.mentions || []).includes(m)).map(mention => (
+                  <span 
                     key={`sug-m-${mention}`}
-                    onClick={(e) => { e.stopPropagation(); handleApproveTag('mention', mention); }}
-                    className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 hover:bg-gray-200 transition-colors"
-                    title="クリックして採用"
+                    className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-default"
+                    title="未採用のタグ"
                   >
                     @{mention}
-                  </button>
+                  </span>
                 ))}
-                {post.suggestedHashtags?.map(tag => (
-                  <button 
+                {post.suggestedHashtags?.filter(h => !(post.hashtags || []).includes(h)).map(tag => (
+                  <span 
                     key={`sug-h-${tag}`}
-                    onClick={(e) => { e.stopPropagation(); handleApproveTag('hashtag', tag); }}
-                    className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 hover:bg-gray-200 transition-colors"
-                    title="クリックして採用"
+                    className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-default"
+                    title="未採用のタグ"
                   >
                     #{tag}
-                  </button>
+                  </span>
                 ))}
               </div>
             )}
