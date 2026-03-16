@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { use } from 'react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, ChevronUp, Send, Loader2, Flower, MapPin, ChefHat, Heart, Film, Smile, Leaf, Activity, Star, Coffee, ArrowLeft } from 'lucide-react';
+import { ChevronDown, ChevronUp, Send, Loader2, Flower, MapPin, ChefHat, Heart, Film, Smile, Leaf, Activity, Star, Coffee, ArrowLeft, Check, X } from 'lucide-react';
 import { generateDiaryReplyAction } from '@/app/actions';
 import RichTextarea from '@/components/rich-textarea';
 import { extractPersonMentions, getExistingPeople, findPersonByName, addPersonMention } from '@/lib/personMentions';
@@ -115,7 +115,7 @@ function ReplyThread({ reply, onReply, aiReplying, aiPreReplying, t }: any) {
           </button>
           {showReplies && (
             <div className="space-y-3">
-              {reply.replies!.map(nestedReply => (
+              {reply.replies!.map((nestedReply: AIReply) => (
                 <div key={nestedReply.id} className="animate-float-up">
                   <ReplyThread reply={nestedReply} onReply={onReply} aiReplying={aiReplying} aiPreReplying={aiPreReplying} t={t} />
                 </div>
@@ -185,6 +185,68 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
       setIsConfirmDialogOpen(true);
     }
   }, [pendingMentions, currentMentionIndex]);
+
+  const updatePostState = (updater: (prev: DiaryPost) => DiaryPost) => {
+    setPost(prev => {
+      if (!prev) return prev;
+      const newPost = updater(prev);
+      const saved = localStorage.getItem('diaryPosts');
+      if (saved) {
+        const posts: DiaryPost[] = JSON.parse(saved);
+        const updatedPosts = posts.map((p: DiaryPost) => p.id === newPost.id ? newPost : p);
+        localStorage.setItem('diaryPosts', JSON.stringify(updatedPosts));
+      }
+      return newPost;
+    });
+  };
+
+  const handleApproveMention = (mention: string) => {
+    if (!post) return;
+    updatePostState(prev => ({
+      ...prev,
+      suggestedMentions: prev.suggestedMentions?.filter(m => m !== mention) || [],
+      mentions: Array.from(new Set([...(prev.mentions || []), mention]))
+    }));
+    setPendingMentions([mention]);
+    setCurrentMentionIndex(0);
+  };
+
+  const handleRejectMention = (mention: string) => {
+    updatePostState(prev => ({
+      ...prev,
+      suggestedMentions: prev.suggestedMentions?.filter(m => m !== mention) || []
+    }));
+  };
+
+  const handleApproveHashtag = (tag: string) => {
+    updatePostState(prev => ({
+      ...prev,
+      suggestedHashtags: prev.suggestedHashtags?.filter(t => t !== tag) || [],
+      hashtags: Array.from(new Set([...(prev.hashtags || []), tag]))
+    }));
+  };
+
+  const handleRejectHashtag = (tag: string) => {
+    updatePostState(prev => ({
+      ...prev,
+      suggestedHashtags: prev.suggestedHashtags?.filter(t => t !== tag) || []
+    }));
+  };
+
+  const handleApproveRelationship = (rel: any) => {
+    updatePostState(prev => ({
+      ...prev,
+      suggestedRelationships: prev.suggestedRelationships?.filter((r: any) => r.source !== rel.source || r.target !== rel.target || r.relation !== rel.relation) || [],
+      relationships: [...(prev.relationships || []), rel]
+    }));
+  };
+
+  const handleRejectRelationship = (rel: any) => {
+    updatePostState(prev => ({
+      ...prev,
+      suggestedRelationships: prev.suggestedRelationships?.filter((r: any) => r.source !== rel.source || r.target !== rel.target || r.relation !== rel.relation) || []
+    }));
+  };
 
   const handleMentionConfirm = (mergeWithId: string | null) => {
     if (post && pendingMentions.length > 0) {
@@ -455,6 +517,62 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
                 {post.hashtags.map(tag => (
                   <span key={tag} className="text-sm bg-green-50 text-green-700 rounded px-2 py-1">#{tag}</span>
                 ))}
+              </div>
+            )}
+
+            {((post.suggestedMentions && post.suggestedMentions.length > 0) || 
+              (post.suggestedHashtags && post.suggestedHashtags.length > 0) || 
+              (post.suggestedRelationships && post.suggestedRelationships.length > 0)) && (
+              <div className="mt-6 border-t pt-4">
+                <h4 className="text-sm font-medium flex items-center gap-2 mb-3">
+                  <Activity className="h-4 w-4 text-purple-500" />
+                  AIの提案（未許可のタグ）
+                </h4>
+                
+                {post.suggestedMentions && post.suggestedMentions.length > 0 && (
+                  <div className="mb-3">
+                    <p className="text-xs text-muted-foreground mb-2">人物</p>
+                    <div className="flex flex-wrap gap-2">
+                      {post.suggestedMentions.map(mention => (
+                        <div key={`mention-${mention}`} className="flex items-center gap-1 bg-blue-50 text-blue-700 text-sm rounded px-2 py-1">
+                          <span>@{mention}</span>
+                          <button onClick={() => handleApproveMention(mention)} className="hover:text-blue-900 ml-1"><Check className="h-3 w-3"/></button>
+                          <button onClick={() => handleRejectMention(mention)} className="hover:text-blue-900"><X className="h-3 w-3"/></button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                
+                {post.suggestedHashtags && post.suggestedHashtags.length > 0 && (
+                  <div className="mb-3">
+                    <p className="text-xs text-muted-foreground mb-2">トピック</p>
+                    <div className="flex flex-wrap gap-2">
+                      {post.suggestedHashtags.map(tag => (
+                        <div key={`tag-${tag}`} className="flex items-center gap-1 bg-green-50 text-green-700 text-sm rounded px-2 py-1">
+                          <span>#{tag}</span>
+                          <button onClick={() => handleApproveHashtag(tag)} className="hover:text-green-900 ml-1"><Check className="h-3 w-3"/></button>
+                          <button onClick={() => handleRejectHashtag(tag)} className="hover:text-green-900"><X className="h-3 w-3"/></button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {post.suggestedRelationships && post.suggestedRelationships.length > 0 && (
+                  <div className="mb-3">
+                    <p className="text-xs text-muted-foreground mb-2">関係性</p>
+                    <div className="flex flex-wrap gap-2">
+                      {post.suggestedRelationships.map((rel, idx) => (
+                        <div key={`rel-${idx}`} className="flex items-center gap-1 bg-orange-50 text-orange-700 text-sm rounded px-2 py-1">
+                          <span>{rel.source} - {rel.relation} - {rel.target}</span>
+                          <button onClick={() => handleApproveRelationship(rel)} className="hover:text-orange-900 ml-1"><Check className="h-3 w-3"/></button>
+                          <button onClick={() => handleRejectRelationship(rel)} className="hover:text-orange-900"><X className="h-3 w-3"/></button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

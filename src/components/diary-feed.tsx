@@ -11,8 +11,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { ChevronDown, ChevronUp, Send, Loader2, Flower, Compass, ChefHat, Cat, Film, Smile, Leaf, Activity, Star, Coffee, MoreVertical, Trash2, Edit2 } from 'lucide-react';
-import { generateDiaryReplyAction, generateInitialPostsAction, generateInitialDummyRepliesAction } from '@/app/actions';
+import { ChevronDown, ChevronUp, Send, Loader2, Flower, Compass, ChefHat, Cat, Film, Smile, Leaf, Activity, Star, Coffee, MoreVertical, Trash2, Edit2, Tags } from 'lucide-react';
+import { generateDiaryReplyAction, generateInitialPostsAction, generateInitialDummyRepliesAction, analyzeDiaryTermsAction } from '@/app/actions';
 import { savePersonaMemory } from '@/lib/persona-memory';
 import { extractPersonMentions, getExistingPeople, findPersonByName, addPersonMention } from '@/lib/personMentions';
 import RichTextarea from '@/components/rich-textarea';
@@ -331,10 +331,19 @@ function PostCard({
           ) : (
             <>
               <p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap cursor-pointer hover:opacity-80" onClick={() => router.push(`/post/${post.id}`)}>{renderHighlighted(post.content)}</p>
-              {post.hashtags.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {post.hashtags.map(tag => (
-                    <span key={tag} className="text-xs bg-green-50 text-green-700 rounded px-1.5 py-0.5">#{tag}</span>
+              
+              {/* 抽出されたタグを表示 */}
+              {(post.mentions?.length > 0 || post.hashtags?.length > 0) && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {post.mentions?.map(mention => (
+                    <span key={mention} className="text-sm bg-blue-50 text-blue-700 rounded px-2 py-1">
+                      @{mention}
+                    </span>
+                  ))}
+                  {post.hashtags?.map(tag => (
+                    <span key={tag} className="text-sm bg-green-50 text-green-700 rounded px-2 py-1">
+                      #{tag}
+                    </span>
                   ))}
                 </div>
               )}
@@ -465,7 +474,7 @@ export default function DiaryFeed() {
         const initialPosts: DiaryPost[] = initialData.map((item: any) => ({
           id: generateId(),
           content: item.content,
-          createdAt: t('justNow'),
+          createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
           mentions: parseMentions(item.content),
           hashtags: parseHashtags(item.content),
           aiReplies: [],
@@ -592,10 +601,11 @@ export default function DiaryFeed() {
     const newPost: DiaryPost = {
       id: generateId(),
       content: text.trim(),
-      createdAt: t('justNow'),
+      createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
       mentions: parseMentions(text),
       hashtags: parseHashtags(text),
       aiReplies: [],
+      relationships: [],
       isAiPost: false,
     };
 
@@ -604,6 +614,41 @@ export default function DiaryFeed() {
     setText('');
     setIsPosting(false);
     setAiReplyingId(newPost.id);
+
+    // AI抽出タスクを非同期で開始
+    analyzeDiaryTermsAction(postTextCopy, locale).then(analysis => {
+      if (analysis && !analysis.error) {
+        setPosts(prev => prev.map(p => {
+          if (p.id === newPost.id) {
+            // 元々のタグと統合
+            const newMentions = p.mentions;
+            const newHashtags = p.hashtags;
+            return {
+              ...p,
+              mentions: newMentions,
+              hashtags: newHashtags,
+              suggestedMentions: analysis.mentions || [],
+              suggestedHashtags: analysis.hashtags || [],
+              suggestedRelationships: analysis.relationships || []
+            };
+          }
+          return p;
+        }));
+
+        // AIが見つけた人物メンションがあれば、ペルソナ登録フローをトリガーする
+        if (analysis.mentions && analysis.mentions.length > 0) {
+          setPendingMentions(prev => {
+            const added = analysis.mentions.filter((m: string) => !prev.includes(m) && !mentions.includes(m));
+            return added.length > 0 ? [...prev, ...added] : prev;
+          });
+          if (!pendingPostId) {
+             setPendingPostId(newPost.id);
+          }
+        }
+      }
+    }).catch(err => {
+      console.error('Failed to analyze tags with AI:', err);
+    });
 
     const mentions = extractPersonMentions(postTextCopy);
     console.log('Extracted mentions from post:', mentions);
@@ -619,25 +664,38 @@ export default function DiaryFeed() {
       const customPersonas = stored ? JSON.parse(stored) : null;
       const result = await generateDiaryReplyAction(newPost.content, locale, undefined, undefined, customPersonas);
       console.log('Reply result:', result);
+      
       if (result.reply && result.reply.trim()) {
         let replyContent = result.reply.trim();
-        let personaName = '';
+        let newAiReplies: AIReply[] = [];
+        
         try {
           const parsed = JSON.parse(replyContent);
-          if (parsed.content) {
-            replyContent = parsed.content;
-            personaName = parsed.personaName || '';
+          
+          if (parsed.replies && Array.isArray(parsed.replies)) {
+            newAiReplies = parsed.replies.map((r: any) => {
+              const personaName = r.personaName || '';
+              const personaInfo = personaName ? getPersonaByName(personaName, locale) : getRandomPersona(locale);
+              if (personaName) savePersonaMemory(personaName, newPost.content, r.content);
+              return { id: generateId(), content: r.content, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: personaInfo, isUser: false };
+            });
+          } else if (parsed.content) {
+            const personaName = parsed.personaName || '';
+            const personaInfo = personaName ? getPersonaByName(personaName, locale) : getRandomPersona(locale);
+            if (personaName) savePersonaMemory(personaName, newPost.content, parsed.content);
+            newAiReplies = [{ id: generateId(), content: parsed.content, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: personaInfo, isUser: false }];
           }
         } catch {
           // JSON解析失敗時は元のテキストを使用
         }
-        const personaInfo = personaName ? getPersonaByName(personaName, locale) : getRandomPersona(locale);
-        const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: t('justNow'), persona: personaInfo, isUser: false };
-        if (personaName) {
-          savePersonaMemory(personaName, newPost.content, replyContent);
+        
+        if (newAiReplies.length === 0) {
+          const personaInfo = getRandomPersona(locale);
+          newAiReplies = [{ id: generateId(), content: replyContent, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: personaInfo, isUser: false }];
         }
-        setPosts(prev => prev.map(p => p.id === newPost.id ? { ...p, aiReplies: [aiReply] } : p));
-        console.log('Post updated with reply:', aiReply);
+        
+        setPosts(prev => prev.map(p => p.id === newPost.id ? { ...p, aiReplies: newAiReplies } : p));
+        console.log('Post updated with replies:', newAiReplies);
       } else if (result.error) {
         console.error('API Error:', result.error);
       }
@@ -698,7 +756,7 @@ export default function DiaryFeed() {
       }
     }
 
-    const userReply: AIReply = { id: generateId(), content: replyText, createdAt: t('justNow'), isUser: true };
+    const userReply: AIReply = { id: generateId(), content: replyText, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), isUser: true };
     
     setPosts(prev => prev.map(post => {
       if (post.id === targetPostId) {
@@ -712,6 +770,43 @@ export default function DiaryFeed() {
 
     setAiReplyingId(replyId);
     
+    // AI抽出タスクを非同期で開始（返信文も対象）
+    analyzeDiaryTermsAction(replyText, locale).then(analysis => {
+      if (analysis && !analysis.error) {
+        setPosts(prev => prev.map(p => {
+          if (p.id === targetPostId) {
+            const newMentions = p.mentions || [];
+            const newHashtags = p.hashtags || [];
+            // 既存の関係性に新しい関係性を追加
+            const newRelationships = p.relationships || [];
+            return {
+              ...p,
+              mentions: newMentions,
+              hashtags: newHashtags,
+              relationships: newRelationships,
+              suggestedMentions: analysis.mentions || [],
+              suggestedHashtags: analysis.hashtags || [],
+              suggestedRelationships: analysis.relationships || []
+            };
+          }
+          return p;
+        }));
+
+        if (analysis.mentions && analysis.mentions.length > 0) {
+          setPendingMentions(prev => {
+            const mentionsInText = extractPersonMentions(replyText);
+            const added = analysis.mentions.filter((m: string) => !prev.includes(m) && !mentionsInText.includes(m));
+            return added.length > 0 ? [...prev, ...added] : prev;
+          });
+          if (!pendingPostId) {
+             setPendingPostId(targetPostId);
+          }
+        }
+      }
+    }).catch(err => {
+      console.error('Failed to analyze reply tags with AI:', err);
+    });
+
     const mentions = extractPersonMentions(replyText);
     console.log('Extracted mentions from reply:', mentions);
     if (mentions.length > 0) {
@@ -756,7 +851,7 @@ export default function DiaryFeed() {
                     const reply = replies[replyIndex];
                     const replyPersonaName = reply.personaName || respondingPersona?.name;
                     const personaInfo = replyPersonaName ? getPersonaByName(replyPersonaName, locale) : respondingPersona;
-                    const aiReply: AIReply = { id: generateId(), content: reply.content || reply, createdAt: t('justNow'), persona: personaInfo };
+                    const aiReply: AIReply = { id: generateId(), content: reply.content || reply, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: personaInfo };
                     if (replyPersonaName) {
                       savePersonaMemory(replyPersonaName, replyText, reply.content || reply);
                     }
@@ -780,7 +875,7 @@ export default function DiaryFeed() {
             replyContent = parsed.content;
             personaName = parsed.personaName || respondingPersona?.name || '';
             const personaInfo = personaName ? getPersonaByName(personaName, locale) : respondingPersona;
-            const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: t('justNow'), persona: personaInfo };
+            const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: personaInfo };
             if (personaName) {
               savePersonaMemory(personaName, replyText, replyContent);
             }
@@ -791,7 +886,7 @@ export default function DiaryFeed() {
             setAiReplyingId(null);
           } else {
             // JSON形式だが想定外の形式
-            const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: t('justNow'), persona: respondingPersona };
+            const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: respondingPersona };
             setPosts(prev => prev.map(post => ({
               ...post,
               aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
@@ -800,7 +895,7 @@ export default function DiaryFeed() {
           }
         } catch {
           // JSON解析失敗時は元のテキストを使用
-          const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: t('justNow'), persona: respondingPersona };
+          const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: respondingPersona };
           setPosts(prev => prev.map(post => ({
             ...post,
             aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),

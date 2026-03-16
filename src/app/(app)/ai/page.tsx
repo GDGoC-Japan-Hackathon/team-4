@@ -395,7 +395,7 @@ export default function AIPage() {
         )}
       </div>
 
-      <Dialog open={isDialogOpen && editingPersona && !isAddingPersona} onOpenChange={setIsDialogOpen}>
+      <Dialog open={Boolean(isDialogOpen && editingPersona && !isAddingPersona)} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-2xl">
           <div className="flex items-start justify-between gap-4">
             <DialogHeader className="flex-1">
