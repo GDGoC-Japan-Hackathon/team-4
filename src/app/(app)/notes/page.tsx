@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Trash2, ChevronRight, ChevronLeft } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import type { Note, PersonMention } from '@/lib/types';
+import type { Note, PersonMention, DiaryPost } from '@/lib/types';
 
 function formatTime(timestamp?: number): string {
   if (!timestamp) return 'たった今';
@@ -41,16 +41,32 @@ export default function NotesPage() {
   useEffect(() => {
     const loadData = () => {
       try {
+        const postsStored = localStorage.getItem('diaryPosts');
+        const allPosts: DiaryPost[] = postsStored ? JSON.parse(postsStored) : [];
+
         const stored = localStorage.getItem('notes');
         if (stored) {
-          setNotes(JSON.parse(stored));
+          const parsedNotes: Note[] = JSON.parse(stored);
+          const validNotes = parsedNotes.map(note => {
+            const validPosts = allPosts.filter(post => 
+              post.hashtags && post.hashtags.includes(note.hashtag)
+            );
+            return { ...note, posts: validPosts };
+          }).filter(note => note.posts.length > 0);
+          setNotes(validNotes);
         }
         
         const personStored = localStorage.getItem('personMentions');
         if (personStored) {
-          const people = JSON.parse(personStored);
-          console.log('Loaded people:', people);
-          setPersonMentions(people);
+          const people: PersonMention[] = JSON.parse(personStored);
+          const validPeople = people.map(person => {
+            const validPosts = allPosts.filter(post => 
+               post.mentions && post.mentions.some(m => m === person.name || (person.aliases && person.aliases.includes(m)))
+            );
+            return { ...person, posts: validPosts };
+          }).filter(person => person.posts.length > 0);
+          console.log('Loaded people:', validPeople);
+          setPersonMentions(validPeople);
         }
       } catch (error) {
         console.error('Failed to load notes:', error);

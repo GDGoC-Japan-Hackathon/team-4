@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { PersonMention } from '@/lib/types';
+import type { PersonMention, DiaryPost } from '@/lib/types';
 
 export default function PeoplePage() {
   const t = useTranslations('people');
@@ -27,9 +27,19 @@ export default function PeoplePage() {
 
   useEffect(() => {
     try {
+      const postsStored = localStorage.getItem('diaryPosts');
+      const allPosts: DiaryPost[] = postsStored ? JSON.parse(postsStored) : [];
+
       const stored = localStorage.getItem('personMentions');
       if (stored) {
-        setPeople(JSON.parse(stored));
+        const parsedPeople: PersonMention[] = JSON.parse(stored);
+        const validPeople = parsedPeople.map(person => {
+          const validPosts = allPosts.filter(post => 
+             post.mentions && post.mentions.some(m => m === person.name || (person.aliases && person.aliases.includes(m)))
+          );
+          return { ...person, posts: validPosts };
+        }).filter(person => person.posts.length > 0);
+        setPeople(validPeople);
       }
     } catch (error) {
       console.error('Failed to load people:', error);

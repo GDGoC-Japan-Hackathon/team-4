@@ -1,4 +1,8 @@
 'use client';
+import { useAiTasks } from '@/hooks/use-ai-tasks';
+import { addAiTask, removeAiTask } from '@/lib/aiTasks';
+import { saveStoredPosts, getStoredPosts, POSTS_UPDATED_EVENT } from '@/lib/postsStore';
+
 
 import { useState, useEffect } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
@@ -235,6 +239,8 @@ function PostCard({
   aiPreReplying,
   userName,
   userIcon,
+  onApproveTag,
+  onRejectTag,
 }: {
   post: DiaryPost;
   onReply: (postId: string, text: string) => Promise<void>;
@@ -244,6 +250,8 @@ function PostCard({
   aiPreReplying: boolean;
   userName: string;
   userIcon: string;
+  onApproveTag?: (postId: string, type: 'mention' | 'hashtag', value: string) => void;
+  onRejectTag?: (postId: string, type: 'mention' | 'hashtag', value: string) => void;
 }) {
   const t = useTranslations('feed');
   const router = useRouter();
@@ -333,17 +341,47 @@ function PostCard({
               <p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap cursor-pointer hover:opacity-80" onClick={() => router.push(`/post/${post.id}`)}>{renderHighlighted(post.content)}</p>
               
               {/* 抽出されたタグを表示 */}
-              {(post.mentions?.length > 0 || post.hashtags?.length > 0) && (
+                            {((post.mentions?.length ?? 0) > 0 || (post.hashtags?.length ?? 0) > 0 || (post.suggestedMentions?.length ?? 0) > 0 || (post.suggestedHashtags?.length ?? 0) > 0) && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {post.mentions?.map(mention => (
-                    <span key={mention} className="text-sm bg-blue-50 text-blue-700 rounded px-2 py-1">
+                    <button 
+                      key={`m-${mention}`}
+                      onClick={(e) => { e.stopPropagation(); onRejectTag?.(post.id, 'mention', mention); }}
+                      className="text-sm bg-blue-50 text-blue-700 rounded px-2 py-1 hover:bg-blue-100 transition-colors"
+                      title="クリックして未採用にする"
+                    >
                       @{mention}
-                    </span>
+                    </button>
                   ))}
                   {post.hashtags?.map(tag => (
-                    <span key={tag} className="text-sm bg-green-50 text-green-700 rounded px-2 py-1">
+                    <button 
+                      key={`h-${tag}`}
+                      onClick={(e) => { e.stopPropagation(); onRejectTag?.(post.id, 'hashtag', tag); }}
+                      className="text-sm bg-green-50 text-green-700 rounded px-2 py-1 hover:bg-green-100 transition-colors"
+                      title="クリックして未採用にする"
+                    >
                       #{tag}
-                    </span>
+                    </button>
+                  ))}
+                  {post.suggestedMentions?.map(mention => (
+                    <button 
+                      key={`sug-m-${mention}`}
+                      onClick={(e) => { e.stopPropagation(); onApproveTag?.(post.id, 'mention', mention); }}
+                      className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 hover:bg-gray-200 transition-colors"
+                      title="クリックして採用"
+                    >
+                      @{mention}
+                    </button>
+                  ))}
+                  {post.suggestedHashtags?.map(tag => (
+                    <button 
+                      key={`sug-h-${tag}`}
+                      onClick={(e) => { e.stopPropagation(); onApproveTag?.(post.id, 'hashtag', tag); }}
+                      className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 hover:bg-gray-200 transition-colors"
+                      title="クリックして採用"
+                    >
+                      #{tag}
+                    </button>
                   ))}
                 </div>
               )}
@@ -409,13 +447,30 @@ function PostCard({
 }
 
 export default function DiaryFeed() {
+  const { hasTask } = useAiTasks();
+  
+  const updateAndSavePosts = (updater: (prev: DiaryPost[]) => DiaryPost[]) => {
+    const current = getStoredPosts();
+    const next = updater(current);
+    saveStoredPosts(next);
+  };
+
+  useEffect(() => {
+    const handleSync = () => {
+      const saved = localStorage.getItem('diaryPosts');
+      if (saved) setPosts(JSON.parse(saved));
+    };
+    window.addEventListener(POSTS_UPDATED_EVENT, handleSync);
+    return () => window.removeEventListener(POSTS_UPDATED_EVENT, handleSync);
+  }, []);
+
   const t = useTranslations('feed');
   const locale = useLocale();
   const router = useRouter();
   const [posts, setPosts] = useState<DiaryPost[]>([]);
   const [text, setText] = useState('');
   const [isPosting, setIsPosting] = useState(false);
-  const [aiReplyingId, setAiReplyingId] = useState<string | null>(null);
+  
   const [aiPreReplyingId, setAiPreReplyingId] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(false);
   const [userName, setUserName] = useState('');
@@ -605,20 +660,19 @@ export default function DiaryFeed() {
       mentions: parseMentions(text),
       hashtags: parseHashtags(text),
       aiReplies: [],
-      relationships: [],
       isAiPost: false,
     };
 
-    setPosts(prev => [newPost, ...prev]);
+    updateAndSavePosts(prev => [newPost, ...prev]);
     const postTextCopy = text;
     setText('');
     setIsPosting(false);
-    setAiReplyingId(newPost.id);
+    addAiTask(newPost.id, 'replying');
 
     // AI抽出タスクを非同期で開始
     analyzeDiaryTermsAction(postTextCopy, locale).then(analysis => {
       if (analysis && !analysis.error) {
-        setPosts(prev => prev.map(p => {
+        updateAndSavePosts(prev => prev.map(p => {
           if (p.id === newPost.id) {
             // 元々のタグと統合
             const newMentions = p.mentions;
@@ -628,8 +682,7 @@ export default function DiaryFeed() {
               mentions: newMentions,
               hashtags: newHashtags,
               suggestedMentions: analysis.mentions || [],
-              suggestedHashtags: analysis.hashtags || [],
-              suggestedRelationships: analysis.relationships || []
+              suggestedHashtags: analysis.hashtags || []
             };
           }
           return p;
@@ -694,7 +747,7 @@ export default function DiaryFeed() {
           newAiReplies = [{ id: generateId(), content: replyContent, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: personaInfo, isUser: false }];
         }
         
-        setPosts(prev => prev.map(p => p.id === newPost.id ? { ...p, aiReplies: newAiReplies } : p));
+        updateAndSavePosts(prev => prev.map(p => p.id === newPost.id ? { ...p, aiReplies: newAiReplies } : p));
         console.log('Post updated with replies:', newAiReplies);
       } else if (result.error) {
         console.error('API Error:', result.error);
@@ -702,7 +755,7 @@ export default function DiaryFeed() {
     } catch (error) {
       console.error('Failed to generate reply:', error);
     } finally {
-      setAiReplyingId(null);
+      removeAiTask(newPost.id, 'replying');
     }
   };
 
@@ -758,7 +811,7 @@ export default function DiaryFeed() {
 
     const userReply: AIReply = { id: generateId(), content: replyText, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), isUser: true };
     
-    setPosts(prev => prev.map(post => {
+    updateAndSavePosts(prev => prev.map(post => {
       if (post.id === targetPostId) {
         return {
           ...post,
@@ -768,25 +821,21 @@ export default function DiaryFeed() {
       return post;
     }));
 
-    setAiReplyingId(replyId);
+    addAiTask(replyId, 'replying');
     
     // AI抽出タスクを非同期で開始（返信文も対象）
     analyzeDiaryTermsAction(replyText, locale).then(analysis => {
       if (analysis && !analysis.error) {
-        setPosts(prev => prev.map(p => {
+        updateAndSavePosts(prev => prev.map(p => {
           if (p.id === targetPostId) {
             const newMentions = p.mentions || [];
             const newHashtags = p.hashtags || [];
-            // 既存の関係性に新しい関係性を追加
-            const newRelationships = p.relationships || [];
             return {
               ...p,
               mentions: newMentions,
               hashtags: newHashtags,
-              relationships: newRelationships,
               suggestedMentions: analysis.mentions || [],
-              suggestedHashtags: analysis.hashtags || [],
-              suggestedRelationships: analysis.relationships || []
+              suggestedHashtags: analysis.hashtags || []
             };
           }
           return p;
@@ -855,7 +904,7 @@ export default function DiaryFeed() {
                     if (replyPersonaName) {
                       savePersonaMemory(replyPersonaName, replyText, reply.content || reply);
                     }
-                    setPosts(prev => prev.map(post => ({
+                    updateAndSavePosts(prev => prev.map(post => ({
                       ...post,
                       aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
                     })));
@@ -863,12 +912,12 @@ export default function DiaryFeed() {
                   }
                   setAiPreReplyingId(null);
                   if (replyIndex >= replies.length) {
-                    setAiReplyingId(null);
+                    removeAiTask(replyId, 'replying');
                   }
                 }, time);
               }
             } else {
-              setAiReplyingId(null);
+              removeAiTask(replyId, 'replying');
             }
           } else if (parsed.content) {
             // 単一の返信が返ってきた場合
@@ -879,38 +928,80 @@ export default function DiaryFeed() {
             if (personaName) {
               savePersonaMemory(personaName, replyText, replyContent);
             }
-            setPosts(prev => prev.map(post => ({
+            updateAndSavePosts(prev => prev.map(post => ({
               ...post,
               aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
             })));
-            setAiReplyingId(null);
+            removeAiTask(replyId, 'replying');
           } else {
             // JSON形式だが想定外の形式
             const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: respondingPersona };
-            setPosts(prev => prev.map(post => ({
+            updateAndSavePosts(prev => prev.map(post => ({
               ...post,
               aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
             })));
-            setAiReplyingId(null);
+            removeAiTask(replyId, 'replying');
           }
         } catch {
           // JSON解析失敗時は元のテキストを使用
           const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: respondingPersona };
-          setPosts(prev => prev.map(post => ({
+          updateAndSavePosts(prev => prev.map(post => ({
             ...post,
             aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
           })));
-          setAiReplyingId(null);
+          removeAiTask(replyId, 'replying');
         }
       } else if (result.error) {
         console.error('API Error:', result.error);
-        setAiReplyingId(null);
+        removeAiTask(replyId, 'replying');
       }
     } catch (error) {
       console.error('Failed to generate reply:', error);
-      setAiReplyingId(null);
+      removeAiTask(replyId, 'replying');
       setAiPreReplyingId(null);
     }
+  };
+
+  const handleRejectTag = (postId: string, type: 'mention' | 'hashtag', value: string) => {
+    updateAndSavePosts(prev => prev.map(p => {
+      if (p.id === postId) {
+        if (type === 'mention') {
+          return {
+            ...p,
+            mentions: (p.mentions || []).filter(m => m !== value),
+            suggestedMentions: [...(p.suggestedMentions || []), value]
+          };
+        } else {
+          return {
+            ...p,
+            hashtags: (p.hashtags || []).filter(h => h !== value),
+            suggestedHashtags: [...(p.suggestedHashtags || []), value]
+          };
+        }
+      }
+      return p;
+    }));
+  };
+
+  const handleApproveTag = (postId: string, type: 'mention' | 'hashtag', value: string) => {
+    updateAndSavePosts(prev => prev.map(p => {
+      if (p.id === postId) {
+        if (type === 'mention') {
+          return {
+            ...p,
+            mentions: [...(p.mentions || []), value],
+            suggestedMentions: (p.suggestedMentions || []).filter(m => m !== value)
+          };
+        } else {
+          return {
+            ...p,
+            hashtags: [...(p.hashtags || []), value],
+            suggestedHashtags: (p.suggestedHashtags || []).filter(h => h !== value)
+          };
+        }
+      }
+      return p;
+    }));
   };
 
   return (
@@ -939,12 +1030,14 @@ export default function DiaryFeed() {
           key={post.id}
           post={post}
           onReply={handleReply}
-          onDelete={(postId) => setPosts(prev => prev.filter(p => p.id !== postId))}
-          onEdit={(postId, content) => setPosts(prev => prev.map(p => p.id === postId ? { ...p, content } : p))}
-          aiReplying={aiReplyingId === post.id}
+          onDelete={(postId) => updateAndSavePosts(prev => prev.filter(p => p.id !== postId))}
+          onEdit={(postId, content) => updateAndSavePosts(prev => prev.map(p => p.id === postId ? { ...p, content } : p))}
+          aiReplying={hasTask(post.id, 'replying')}
           aiPreReplying={aiPreReplyingId === post.id}
           userName={userName}
           userIcon={userIcon}
+          onApproveTag={handleApproveTag}
+          onRejectTag={handleRejectTag}
         />
       ))}
 

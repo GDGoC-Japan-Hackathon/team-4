@@ -1,4 +1,8 @@
 'use client';
+import { useAiTasks } from '@/hooks/use-ai-tasks';
+import { addAiTask, removeAiTask } from '@/lib/aiTasks';
+import { saveStoredPosts, POSTS_UPDATED_EVENT } from '@/lib/postsStore';
+
 
 import { useState, useEffect } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
@@ -142,8 +146,8 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
   const [post, setPost] = useState<DiaryPost | null>(null);
   const [replyText, setReplyText] = useState('');
   const [isReplying, setIsReplying] = useState(false);
-  const [aiReplyingId, setAiReplyingId] = useState<string | null>(null);
-  const [aiPreReplyingId, setAiPreReplyingId] = useState<string | null>(null);
+  
+  
   const [pendingMentions, setPendingMentions] = useState<string[]>([]);
   const [currentMentionIndex, setCurrentMentionIndex] = useState(0);
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
@@ -200,54 +204,50 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
     });
   };
 
-  const handleApproveMention = (mention: string) => {
+  const handleApproveTag = (type: 'mention' | 'hashtag', value: string) => {
     if (!post) return;
-    updatePostState(prev => ({
-      ...prev,
-      suggestedMentions: prev.suggestedMentions?.filter(m => m !== mention) || [],
-      mentions: Array.from(new Set([...(prev.mentions || []), mention]))
-    }));
-    setPendingMentions([mention]);
-    setCurrentMentionIndex(0);
+    updatePostState(prev => {
+      if (type === 'mention') {
+        return {
+          ...prev,
+          mentions: [...(prev.mentions || []), value],
+          suggestedMentions: (prev.suggestedMentions || []).filter(m => m !== value)
+        };
+      } else {
+        return {
+          ...prev,
+          hashtags: [...(prev.hashtags || []), value],
+          suggestedHashtags: (prev.suggestedHashtags || []).filter(h => h !== value)
+        };
+      }
+    });
+    if (type === 'mention') {
+      setPendingMentions([value]);
+      setCurrentMentionIndex(0);
+    }
   };
 
-  const handleRejectMention = (mention: string) => {
-    updatePostState(prev => ({
-      ...prev,
-      suggestedMentions: prev.suggestedMentions?.filter(m => m !== mention) || []
-    }));
+  const handleRejectTag = (type: 'mention' | 'hashtag', value: string) => {
+    if (!post) return;
+    updatePostState(prev => {
+      if (type === 'mention') {
+        return {
+          ...prev,
+          mentions: (prev.mentions || []).filter(m => m !== value),
+          suggestedMentions: [...(prev.suggestedMentions || []), value]
+        };
+      } else {
+        return {
+          ...prev,
+          hashtags: (prev.hashtags || []).filter(h => h !== value),
+          suggestedHashtags: [...(prev.suggestedHashtags || []), value]
+        };
+      }
+    });
   };
 
-  const handleApproveHashtag = (tag: string) => {
-    updatePostState(prev => ({
-      ...prev,
-      suggestedHashtags: prev.suggestedHashtags?.filter(t => t !== tag) || [],
-      hashtags: Array.from(new Set([...(prev.hashtags || []), tag]))
-    }));
-  };
-
-  const handleRejectHashtag = (tag: string) => {
-    updatePostState(prev => ({
-      ...prev,
-      suggestedHashtags: prev.suggestedHashtags?.filter(t => t !== tag) || []
-    }));
-  };
-
-  const handleApproveRelationship = (rel: any) => {
-    updatePostState(prev => ({
-      ...prev,
-      suggestedRelationships: prev.suggestedRelationships?.filter((r: any) => r.source !== rel.source || r.target !== rel.target || r.relation !== rel.relation) || [],
-      relationships: [...(prev.relationships || []), rel]
-    }));
-  };
-
-  const handleRejectRelationship = (rel: any) => {
-    updatePostState(prev => ({
-      ...prev,
-      suggestedRelationships: prev.suggestedRelationships?.filter((r: any) => r.source !== rel.source || r.target !== rel.target || r.relation !== rel.relation) || []
-    }));
-  };
-
+  
+  
   const handleMentionConfirm = (mergeWithId: string | null) => {
     if (post && pendingMentions.length > 0) {
       const currentName = pendingMentions[currentMentionIndex];
@@ -285,7 +285,7 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
     setIsReplying(true);
     const userReply: AIReply = { id: generateId(), content: replyText.trim(), createdAt: t('justNow'), timestamp: Date.now(), isUser: true };
     setPost(prev => prev ? { ...prev, aiReplies: findAndUpdateReply(prev.aiReplies, replyId, userReply) } : null);
-    setAiReplyingId(replyId);
+    addAiTask(replyId, 'replying');
 
     const mentions = extractPersonMentions(replyText);
     if (mentions.length > 0) {
@@ -355,14 +355,14 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
             const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: t('justNow'), timestamp: Date.now(), persona: personaInfo };
             setPost(prev => prev ? { ...prev, aiReplies: findAndUpdateReply(prev.aiReplies, replyId, aiReply) } : null);
             if (i === respondingPersonas.length - 1) {
-              setAiReplyingId(null);
+              removeAiTask(replyId, 'replying');
             }
           }
         }, delay);
       }
     } catch (error) {
       console.error('Failed to generate reply:', error);
-      setAiReplyingId(null);
+      removeAiTask(replyId, 'replying');
     } finally {
       setIsReplying(false);
     }
@@ -375,7 +375,7 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
     setPost(prev => prev ? { ...prev, aiReplies: [...prev.aiReplies, userReply] } : null);
     const replyTextCopy = replyText;
     setReplyText('');
-    setAiReplyingId(post.id);
+    if(post) addAiTask(post.id, 'replying');
 
     const mentions = extractPersonMentions(replyTextCopy);
     console.log('Extracted mentions:', mentions);
@@ -423,12 +423,12 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
           });
         }
         if (replies.length === 0) {
-          setAiReplyingId(null);
+          if (post) removeAiTask(post.id, 'replying');
           setIsReplying(false);
           return;
         }
         setTimeout(() => {
-          setAiPreReplyingId(post.id);
+          if(post) addAiTask(post.id, 'preReplying');
         }, 1000);
         const schedule = [
           { time: 3000, count: Math.min(Math.max(3, mentionedByName?.length || 0), replies.length) },
@@ -455,20 +455,20 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
               }
               replyIndex++;
             }
-            setAiPreReplyingId(null);
+            if (post) removeAiTask(post.id, 'preReplying');
             if (replyIndex >= replies.length) {
-              setAiReplyingId(null);
+              if (post) removeAiTask(post.id, 'replying');
             }
           }, time);
         }
       } else if (result.error) {
         console.error('API Error:', result.error);
-        setAiReplyingId(null);
+        if (post) removeAiTask(post.id, 'replying');
       }
     } catch (error) {
       console.error('Failed to generate replies:', error);
-      setAiReplyingId(null);
-      setAiPreReplyingId(null);
+      if (post) removeAiTask(post.id, 'replying');
+      if (post) removeAiTask(post.id, 'preReplying');
     } finally {
       setIsReplying(false);
     }
@@ -512,67 +512,48 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
               <span className="text-sm text-muted-foreground">{formatTime(post.timestamp)}</span>
             </div>
             <p className="mt-2 text-base leading-relaxed whitespace-pre-wrap">{renderHighlighted(post.content)}</p>
-            {post.hashtags.length > 0 && (
+            {((post.mentions?.length ?? 0) > 0 || (post.hashtags?.length ?? 0) > 0 || (post.suggestedMentions?.length ?? 0) > 0 || (post.suggestedHashtags?.length ?? 0) > 0) && (
               <div className="mt-3 flex flex-wrap gap-2">
-                {post.hashtags.map(tag => (
-                  <span key={tag} className="text-sm bg-green-50 text-green-700 rounded px-2 py-1">#{tag}</span>
+                {post.mentions?.map(mention => (
+                  <button 
+                    key={`m-${mention}`}
+                    onClick={(e) => { e.stopPropagation(); handleRejectTag('mention', mention); }}
+                    className="text-sm bg-blue-50 text-blue-700 rounded px-2 py-1 hover:bg-blue-100 transition-colors"
+                    title="クリックして未採用にする"
+                  >
+                    @{mention}
+                  </button>
                 ))}
-              </div>
-            )}
-
-            {((post.suggestedMentions && post.suggestedMentions.length > 0) || 
-              (post.suggestedHashtags && post.suggestedHashtags.length > 0) || 
-              (post.suggestedRelationships && post.suggestedRelationships.length > 0)) && (
-              <div className="mt-6 border-t pt-4">
-                <h4 className="text-sm font-medium flex items-center gap-2 mb-3">
-                  <Activity className="h-4 w-4 text-purple-500" />
-                  AIの提案（未許可のタグ）
-                </h4>
-                
-                {post.suggestedMentions && post.suggestedMentions.length > 0 && (
-                  <div className="mb-3">
-                    <p className="text-xs text-muted-foreground mb-2">人物</p>
-                    <div className="flex flex-wrap gap-2">
-                      {post.suggestedMentions.map(mention => (
-                        <div key={`mention-${mention}`} className="flex items-center gap-1 bg-blue-50 text-blue-700 text-sm rounded px-2 py-1">
-                          <span>@{mention}</span>
-                          <button onClick={() => handleApproveMention(mention)} className="hover:text-blue-900 ml-1"><Check className="h-3 w-3"/></button>
-                          <button onClick={() => handleRejectMention(mention)} className="hover:text-blue-900"><X className="h-3 w-3"/></button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                
-                {post.suggestedHashtags && post.suggestedHashtags.length > 0 && (
-                  <div className="mb-3">
-                    <p className="text-xs text-muted-foreground mb-2">トピック</p>
-                    <div className="flex flex-wrap gap-2">
-                      {post.suggestedHashtags.map(tag => (
-                        <div key={`tag-${tag}`} className="flex items-center gap-1 bg-green-50 text-green-700 text-sm rounded px-2 py-1">
-                          <span>#{tag}</span>
-                          <button onClick={() => handleApproveHashtag(tag)} className="hover:text-green-900 ml-1"><Check className="h-3 w-3"/></button>
-                          <button onClick={() => handleRejectHashtag(tag)} className="hover:text-green-900"><X className="h-3 w-3"/></button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {post.suggestedRelationships && post.suggestedRelationships.length > 0 && (
-                  <div className="mb-3">
-                    <p className="text-xs text-muted-foreground mb-2">関係性</p>
-                    <div className="flex flex-wrap gap-2">
-                      {post.suggestedRelationships.map((rel, idx) => (
-                        <div key={`rel-${idx}`} className="flex items-center gap-1 bg-orange-50 text-orange-700 text-sm rounded px-2 py-1">
-                          <span>{rel.source} - {rel.relation} - {rel.target}</span>
-                          <button onClick={() => handleApproveRelationship(rel)} className="hover:text-orange-900 ml-1"><Check className="h-3 w-3"/></button>
-                          <button onClick={() => handleRejectRelationship(rel)} className="hover:text-orange-900"><X className="h-3 w-3"/></button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                {post.hashtags?.map(tag => (
+                  <button 
+                    key={`h-${tag}`}
+                    onClick={(e) => { e.stopPropagation(); handleRejectTag('hashtag', tag); }}
+                    className="text-sm bg-green-50 text-green-700 rounded px-2 py-1 hover:bg-green-100 transition-colors"
+                    title="クリックして未採用にする"
+                  >
+                    #{tag}
+                  </button>
+                ))}
+                {post.suggestedMentions?.map(mention => (
+                  <button 
+                    key={`sug-m-${mention}`}
+                    onClick={(e) => { e.stopPropagation(); handleApproveTag('mention', mention); }}
+                    className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 hover:bg-gray-200 transition-colors"
+                    title="クリックして採用"
+                  >
+                    @{mention}
+                  </button>
+                ))}
+                {post.suggestedHashtags?.map(tag => (
+                  <button 
+                    key={`sug-h-${tag}`}
+                    onClick={(e) => { e.stopPropagation(); handleApproveTag('hashtag', tag); }}
+                    className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 hover:bg-gray-200 transition-colors"
+                    title="クリックして採用"
+                  >
+                    #{tag}
+                  </button>
+                ))}
               </div>
             )}
           </div>
@@ -603,7 +584,7 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
         <div className="rounded-xl border bg-card p-6 space-y-6">
           {post.aiReplies.map(reply => (
             <div key={reply.id} className="animate-float-up">
-              <ReplyThread reply={reply} onReply={handleReply} aiReplying={aiReplyingId === reply.id} aiPreReplying={aiPreReplyingId === reply.id} t={t} />
+              <ReplyThread reply={reply} onReply={handleReply} aiReplying={false} aiPreReplying={false} t={t} />
             </div>
           ))}
         </div>

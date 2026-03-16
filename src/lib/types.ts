@@ -48,12 +48,6 @@ export type Persona = {
   instruction?: string;
 };
 
-export type SuggestedRelationship = {
-  source: string;
-  target: string;
-  relation: string;
-};
-
 export type DiaryPost = {
   id: string;
   content: string;
@@ -61,13 +55,11 @@ export type DiaryPost = {
   timestamp?: number; // Unix timestamp in milliseconds
   mentions: string[];
   hashtags: string[];
-  relationships?: SuggestedRelationship[];
   aiReplies: AIReply[];
   isAiPost?: boolean;
   persona?: Persona;
   suggestedMentions?: string[];
   suggestedHashtags?: string[];
-  suggestedRelationships?: SuggestedRelationship[];
 };
 
 export type Note = {
