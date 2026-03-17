@@ -11,6 +11,7 @@ export type PersonMention = {
   aliases: string[];
   posts: DiaryPost[];
   photo?: string; // Base64 encoded image
+  isHidden?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -57,6 +58,8 @@ export type DiaryPost = {
   aiReplies: AIReply[];
   isAiPost?: boolean;
   persona?: Persona;
+  suggestedMentions?: string[];
+  suggestedHashtags?: string[];
 };
 
 export type Note = {

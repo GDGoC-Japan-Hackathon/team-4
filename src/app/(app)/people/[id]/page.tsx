@@ -79,13 +79,19 @@ export default function PersonDetailPage({ params }: { params: Promise<{ id: str
 
   useEffect(() => {
     try {
+      const postsStored = localStorage.getItem('diaryPosts');
+      const allPosts: DiaryPost[] = postsStored ? JSON.parse(postsStored) : [];
+
       const stored = localStorage.getItem('personMentions');
       if (stored) {
         const people = JSON.parse(stored) as PersonMention[];
         const found = people.find(p => p.id === id);
         if (found) {
-          setPerson(found);
-          setItems(found.posts.map(post => ({ post })));
+          const validPosts = allPosts.filter(post => 
+             post.mentions && post.mentions.some(m => m === found.name || (found.aliases && found.aliases.includes(m)))
+          );
+          setPerson({ ...found, posts: validPosts });
+          setItems(validPosts.map(post => ({ post })));
         }
       }
     } catch (error) {

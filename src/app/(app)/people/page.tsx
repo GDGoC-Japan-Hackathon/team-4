@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { ArrowLeft, Edit2, Trash2 } from 'lucide-react';
+import { ArrowLeft, Edit2, EyeOff } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { PersonMention } from '@/lib/types';
+import type { PersonMention, DiaryPost } from '@/lib/types';
 
 export default function PeoplePage() {
   const t = useTranslations('people');
@@ -27,9 +27,19 @@ export default function PeoplePage() {
 
   useEffect(() => {
     try {
+      const postsStored = localStorage.getItem('diaryPosts');
+      const allPosts: DiaryPost[] = postsStored ? JSON.parse(postsStored) : [];
+
       const stored = localStorage.getItem('personMentions');
       if (stored) {
-        setPeople(JSON.parse(stored));
+        const parsedPeople: PersonMention[] = JSON.parse(stored);
+        const validPeople = parsedPeople.map(person => {
+          const validPosts = allPosts.filter(post => 
+             post.mentions && post.mentions.some(m => m === person.name || (person.aliases && person.aliases.includes(m)))
+          );
+          return { ...person, posts: validPosts };
+        }).filter(person => person.posts.length > 0);
+        setPeople(validPeople);
       }
     } catch (error) {
       console.error('Failed to load people:', error);
@@ -50,8 +60,8 @@ export default function PeoplePage() {
     setIsDialogOpen(false);
   };
 
-  const handleDelete = (id: string) => {
-    const updated = people.filter(p => p.id !== id);
+  const handleHide = (id: string) => {
+    const updated = people.map(p => p.id === id ? { ...p, isHidden: true } : p);
     setPeople(updated);
     localStorage.setItem('personMentions', JSON.stringify(updated));
   };
@@ -59,6 +69,8 @@ export default function PeoplePage() {
   const handlePersonClick = (personId: string) => {
     router.push(`/people/${personId}`);
   };
+
+  const visiblePeople = people.filter(p => !p.isHidden);
 
   return (
     <div className="space-y-6 p-6">
@@ -68,19 +80,19 @@ export default function PeoplePage() {
         </Button>
         <div>
           <h1 className="text-3xl font-bold">交流中の人物</h1>
-          <p className="text-muted-foreground">{people.length}人</p>
+          <p className="text-muted-foreground">{visiblePeople.length}人</p>
         </div>
       </div>
 
-      {people.length === 0 ? (
+      {visiblePeople.length === 0 ? (
         <Card>
           <CardContent className="pt-6 text-center text-muted-foreground">
-            まだ人物メンションがありません
+            表示できる人物メンションがありません
           </CardContent>
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {people.map((person) => (
+          {visiblePeople.map((person) => (
             <Card key={person.id} className="cursor-pointer hover:bg-accent transition-colors">
               <CardHeader>
                 <div className="flex items-start justify-between gap-2">
@@ -110,10 +122,11 @@ export default function PeoplePage() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8 text-destructive"
-                      onClick={() => handleDelete(person.id)}
+                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                      onClick={() => handleHide(person.id)}
+                      title="非表示にする"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <EyeOff className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>

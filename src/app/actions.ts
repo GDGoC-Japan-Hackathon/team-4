@@ -1,6 +1,6 @@
 'use server';
 
-import type { Conversation, Person, DiaryPost, Note } from '@/lib/types';
+import type { Conversation, Person, PersonMention, DiaryPost, Note } from '@/lib/types';
 import { cookies } from 'next/headers';
 import { GoogleGenAI, Type } from '@google/genai';
 
@@ -427,3 +427,64 @@ export async function createNoteFromPostsAction(posts: DiaryPost[]): Promise<Not
     updatedAt: new Date().toISOString(),
   }));
 }
+
+export async function analyzeDiaryTermsAction(content: string, locale = 'ja') {
+  const apiKey = await getApiKey();
+  if (!apiKey) {
+    return { mentions: [], hashtags: [], error: 'Missing API key.' };
+  }
+
+  const prompt = locale === 'en'
+    ? `Analyze the following diary text.
+1. Extract people names mentioned in the text (like friends, family, etc.) as "mentions".
+2. Extract important topic keywords or places as "hashtags" applying TF-IDF concept (extract rare but significant words for the context).
+Return strictly in JSON format: 
+{ 
+  "mentions": ["Name1"], 
+  "hashtags": ["Topic1"] 
+}
+
+Diary text:
+${content}`
+    : `以下の日記のテキストから重要単語の抽出を行ってください。
+1. テキスト内の人物名や人間関係を表す単語を「mentions」として抽出してください。
+2. 文脈上重要なトピック、場所などを「hashtags」として抽出してください（TF-IDFのように特徴的で重要な単語を選んでください）。
+
+必ず以下のJSON形式で返してください:
+{
+  "mentions": ["人物1"],
+  "hashtags": ["トピック1"]
+}
+
+日記のテキスト:
+${content}`;
+
+  try {
+    const response = await callGemini(apiKey, {
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            mentions: { type: Type.ARRAY, items: { type: Type.STRING } },
+            hashtags: { type: Type.ARRAY, items: { type: Type.STRING } },
+          },
+          required: ['mentions', 'hashtags'],
+        },
+      },
+    });
+
+    const text = response.text?.trim() ?? '';
+    if (!text) return { mentions: [], hashtags: [] };
+    const parsed = JSON.parse(text);
+    return {
+      mentions: parsed.mentions || [],
+      hashtags: parsed.hashtags || [],
+    };
+  } catch (e: any) {
+    console.error('Error analyzing terms:', e);
+    return { mentions: [], hashtags: [], error: e.message };
+  }
+}
+

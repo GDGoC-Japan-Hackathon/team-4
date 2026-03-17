@@ -1,11 +1,12 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Bot, FileDown, FileUp, Lock, User } from 'lucide-react';
+import { Bot, FileDown, FileUp, Lock, User, Users } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { getApiKeyStatusAction } from '@/app/actions';
 import ApiKeyForm from '@/components/api-key-form';
 import UserNameForm from '@/components/user-name-form';
 import ResetDataForm from '@/components/reset-data-form';
+import HiddenPeopleManager from '@/components/hidden-people-manager';
 
 export default async function SettingsPage() {
   const t = await getTranslations('settings');
@@ -72,6 +73,18 @@ export default async function SettingsPage() {
               If you encounter errors or want to start over, you can reset all data including diary posts, notes, and settings.
             </p>
             <ResetDataForm />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Users /> 非表示にした人物
+            </CardTitle>
+            <CardDescription>間違えて追加した人物の再表示や削除を行います</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <HiddenPeopleManager />
           </CardContent>
         </Card>
 

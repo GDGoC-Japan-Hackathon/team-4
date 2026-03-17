@@ -1,4 +1,8 @@
 'use client';
+import { useAiTasks } from '@/hooks/use-ai-tasks';
+import { addAiTask, removeAiTask } from '@/lib/aiTasks';
+import { saveStoredPosts, POSTS_UPDATED_EVENT } from '@/lib/postsStore';
+
 
 import { useState, useEffect } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
@@ -6,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import { use } from 'react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, ChevronUp, Send, Loader2, Flower, MapPin, ChefHat, Heart, Film, Smile, Leaf, Activity, Star, Coffee, ArrowLeft } from 'lucide-react';
+import { ChevronDown, ChevronUp, Send, Loader2, Flower, MapPin, ChefHat, Heart, Film, Smile, Leaf, Activity, Star, Coffee, ArrowLeft, Check, X } from 'lucide-react';
 import { generateDiaryReplyAction } from '@/app/actions';
 import RichTextarea from '@/components/rich-textarea';
 import { extractPersonMentions, getExistingPeople, findPersonByName, addPersonMention } from '@/lib/personMentions';
@@ -115,7 +119,7 @@ function ReplyThread({ reply, onReply, aiReplying, aiPreReplying, t }: any) {
           </button>
           {showReplies && (
             <div className="space-y-3">
-              {reply.replies!.map(nestedReply => (
+              {reply.replies!.map((nestedReply: AIReply) => (
                 <div key={nestedReply.id} className="animate-float-up">
                   <ReplyThread reply={nestedReply} onReply={onReply} aiReplying={aiReplying} aiPreReplying={aiPreReplying} t={t} />
                 </div>
@@ -142,8 +146,8 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
   const [post, setPost] = useState<DiaryPost | null>(null);
   const [replyText, setReplyText] = useState('');
   const [isReplying, setIsReplying] = useState(false);
-  const [aiReplyingId, setAiReplyingId] = useState<string | null>(null);
-  const [aiPreReplyingId, setAiPreReplyingId] = useState<string | null>(null);
+  
+  
   const [pendingMentions, setPendingMentions] = useState<string[]>([]);
   const [currentMentionIndex, setCurrentMentionIndex] = useState(0);
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
@@ -186,6 +190,75 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
     }
   }, [pendingMentions, currentMentionIndex]);
 
+  const updatePostState = (updater: (prev: DiaryPost) => DiaryPost) => {
+    setPost(prev => {
+      if (!prev) return prev;
+      const newPost = updater(prev);
+      const saved = localStorage.getItem('diaryPosts');
+      if (saved) {
+        const posts: DiaryPost[] = JSON.parse(saved);
+        const updatedPosts = posts.map((p: DiaryPost) => p.id === newPost.id ? newPost : p);
+        localStorage.setItem('diaryPosts', JSON.stringify(updatedPosts));
+      }
+      return newPost;
+    });
+  };
+
+  const handlePersonNav = (name: string) => {
+    const stored = localStorage.getItem('personMentions');
+    if (stored) {
+      const people = JSON.parse(stored);
+      const found = people.find((p: any) => p.name === name || (p.aliases && p.aliases.includes(name)));
+      if (found) {
+        router.push('/people/' + found.id);
+      }
+    }
+  };
+
+  const handleApproveTag = (type: 'mention' | 'hashtag', value: string) => {
+    if (!post) return;
+    updatePostState(prev => {
+      if (type === 'mention') {
+        return {
+          ...prev,
+          mentions: [...(prev.mentions || []), value],
+          suggestedMentions: (prev.suggestedMentions || []).filter(m => m !== value)
+        };
+      } else {
+        return {
+          ...prev,
+          hashtags: [...(prev.hashtags || []), value],
+          suggestedHashtags: (prev.suggestedHashtags || []).filter(h => h !== value)
+        };
+      }
+    });
+    if (type === 'mention') {
+      setPendingMentions([value]);
+      setCurrentMentionIndex(0);
+    }
+  };
+
+  const handleRejectTag = (type: 'mention' | 'hashtag', value: string) => {
+    if (!post) return;
+    updatePostState(prev => {
+      if (type === 'mention') {
+        return {
+          ...prev,
+          mentions: (prev.mentions || []).filter(m => m !== value),
+          suggestedMentions: [...(prev.suggestedMentions || []), value]
+        };
+      } else {
+        return {
+          ...prev,
+          hashtags: (prev.hashtags || []).filter(h => h !== value),
+          suggestedHashtags: [...(prev.suggestedHashtags || []), value]
+        };
+      }
+    });
+  };
+
+  
+  
   const handleMentionConfirm = (mergeWithId: string | null) => {
     if (post && pendingMentions.length > 0) {
       const currentName = pendingMentions[currentMentionIndex];
@@ -223,7 +296,7 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
     setIsReplying(true);
     const userReply: AIReply = { id: generateId(), content: replyText.trim(), createdAt: t('justNow'), timestamp: Date.now(), isUser: true };
     setPost(prev => prev ? { ...prev, aiReplies: findAndUpdateReply(prev.aiReplies, replyId, userReply) } : null);
-    setAiReplyingId(replyId);
+    addAiTask(replyId, 'replying');
 
     const mentions = extractPersonMentions(replyText);
     if (mentions.length > 0) {
@@ -293,14 +366,14 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
             const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: t('justNow'), timestamp: Date.now(), persona: personaInfo };
             setPost(prev => prev ? { ...prev, aiReplies: findAndUpdateReply(prev.aiReplies, replyId, aiReply) } : null);
             if (i === respondingPersonas.length - 1) {
-              setAiReplyingId(null);
+              removeAiTask(replyId, 'replying');
             }
           }
         }, delay);
       }
     } catch (error) {
       console.error('Failed to generate reply:', error);
-      setAiReplyingId(null);
+      removeAiTask(replyId, 'replying');
     } finally {
       setIsReplying(false);
     }
@@ -313,7 +386,7 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
     setPost(prev => prev ? { ...prev, aiReplies: [...prev.aiReplies, userReply] } : null);
     const replyTextCopy = replyText;
     setReplyText('');
-    setAiReplyingId(post.id);
+    if(post) addAiTask(post.id, 'replying');
 
     const mentions = extractPersonMentions(replyTextCopy);
     console.log('Extracted mentions:', mentions);
@@ -361,12 +434,12 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
           });
         }
         if (replies.length === 0) {
-          setAiReplyingId(null);
+          if (post) removeAiTask(post.id, 'replying');
           setIsReplying(false);
           return;
         }
         setTimeout(() => {
-          setAiPreReplyingId(post.id);
+          if(post) addAiTask(post.id, 'preReplying');
         }, 1000);
         const schedule = [
           { time: 3000, count: Math.min(Math.max(3, mentionedByName?.length || 0), replies.length) },
@@ -393,20 +466,20 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
               }
               replyIndex++;
             }
-            setAiPreReplyingId(null);
+            if (post) removeAiTask(post.id, 'preReplying');
             if (replyIndex >= replies.length) {
-              setAiReplyingId(null);
+              if (post) removeAiTask(post.id, 'replying');
             }
           }, time);
         }
       } else if (result.error) {
         console.error('API Error:', result.error);
-        setAiReplyingId(null);
+        if (post) removeAiTask(post.id, 'replying');
       }
     } catch (error) {
       console.error('Failed to generate replies:', error);
-      setAiReplyingId(null);
-      setAiPreReplyingId(null);
+      if (post) removeAiTask(post.id, 'replying');
+      if (post) removeAiTask(post.id, 'preReplying');
     } finally {
       setIsReplying(false);
     }
@@ -450,10 +523,45 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
               <span className="text-sm text-muted-foreground">{formatTime(post.timestamp)}</span>
             </div>
             <p className="mt-2 text-base leading-relaxed whitespace-pre-wrap">{renderHighlighted(post.content)}</p>
-            {post.hashtags.length > 0 && (
+            {((post.mentions?.length ?? 0) > 0 || (post.hashtags?.length ?? 0) > 0 || (post.suggestedMentions?.length ?? 0) > 0 || (post.suggestedHashtags?.length ?? 0) > 0) && (
               <div className="mt-3 flex flex-wrap gap-2">
-                {post.hashtags.map(tag => (
-                  <span key={tag} className="text-sm bg-green-50 text-green-700 rounded px-2 py-1">#{tag}</span>
+                {post.mentions?.map(mention => (
+                  <button 
+                    key={`m-${mention}`}
+                    onClick={(e) => { e.stopPropagation(); handlePersonNav(mention); }}
+                    className="text-sm bg-blue-50 text-blue-700 rounded px-2 py-1 hover:bg-blue-100"
+                    title="詳細を見る"
+                  >
+                    @{mention}
+                  </button>
+                ))}
+                {post.hashtags?.map(tag => (
+                  <button 
+                    key={`h-${tag}`}
+                    onClick={(e) => { e.stopPropagation(); router.push('/notes/' + tag); }}
+                    className="text-sm bg-green-50 text-green-700 rounded px-2 py-1 hover:bg-green-100"
+                    title="ノートを見る"
+                  >
+                    #{tag}
+                  </button>
+                ))}
+                {post.suggestedMentions?.filter(m => !(post.mentions || []).includes(m)).map(mention => (
+                  <span 
+                    key={`sug-m-${mention}`}
+                    className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-default"
+                    title="未採用のタグ"
+                  >
+                    @{mention}
+                  </span>
+                ))}
+                {post.suggestedHashtags?.filter(h => !(post.hashtags || []).includes(h)).map(tag => (
+                  <span 
+                    key={`sug-h-${tag}`}
+                    className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-default"
+                    title="未採用のタグ"
+                  >
+                    #{tag}
+                  </span>
                 ))}
               </div>
             )}
@@ -485,7 +593,7 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
         <div className="rounded-xl border bg-card p-6 space-y-6">
           {post.aiReplies.map(reply => (
             <div key={reply.id} className="animate-float-up">
-              <ReplyThread reply={reply} onReply={handleReply} aiReplying={aiReplyingId === reply.id} aiPreReplying={aiPreReplyingId === reply.id} t={t} />
+              <ReplyThread reply={reply} onReply={handleReply} aiReplying={false} aiPreReplying={false} t={t} />
             </div>
           ))}
         </div>

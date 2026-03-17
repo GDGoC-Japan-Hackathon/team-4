@@ -1,4 +1,8 @@
 'use client';
+import { useAiTasks } from '@/hooks/use-ai-tasks';
+import { addAiTask, removeAiTask } from '@/lib/aiTasks';
+import { saveStoredPosts, getStoredPosts, POSTS_UPDATED_EVENT } from '@/lib/postsStore';
+
 
 import { useState, useEffect } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
@@ -11,8 +15,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { ChevronDown, ChevronUp, Send, Loader2, Flower, Compass, ChefHat, Cat, Film, Smile, Leaf, Activity, Star, Coffee, MoreVertical, Trash2, Edit2 } from 'lucide-react';
-import { generateDiaryReplyAction, generateInitialPostsAction, generateInitialDummyRepliesAction } from '@/app/actions';
+import { ChevronDown, ChevronUp, Send, Loader2, Flower, Compass, ChefHat, Cat, Film, Smile, Leaf, Activity, Star, Coffee, MoreVertical, Trash2, Edit2, Tags } from 'lucide-react';
+import { generateDiaryReplyAction, generateInitialPostsAction, generateInitialDummyRepliesAction, analyzeDiaryTermsAction } from '@/app/actions';
 import { savePersonaMemory } from '@/lib/persona-memory';
 import { extractPersonMentions, getExistingPeople, findPersonByName, addPersonMention } from '@/lib/personMentions';
 import RichTextarea from '@/components/rich-textarea';
@@ -235,15 +239,19 @@ function PostCard({
   aiPreReplying,
   userName,
   userIcon,
+  onApproveTag,
+  onRejectTag,
 }: {
   post: DiaryPost;
   onReply: (postId: string, text: string) => Promise<void>;
   onDelete: (postId: string) => void;
-  onEdit: (postId: string, content: string) => void;
+  onEdit: (postId: string, content: string, tags?: { mentions: string[], hashtags: string[], suggestedMentions: string[], suggestedHashtags: string[] }) => void;
   aiReplying: boolean;
   aiPreReplying: boolean;
   userName: string;
   userIcon: string;
+  onApproveTag?: (postId: string, type: 'mention' | 'hashtag', value: string) => void;
+  onRejectTag?: (postId: string, type: 'mention' | 'hashtag', value: string) => void;
 }) {
   const t = useTranslations('feed');
   const router = useRouter();
@@ -252,6 +260,10 @@ function PostCard({
   const [isReplying, setIsReplying] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(post.content);
+  const [editMentions, setEditMentions] = useState<string[]>(post.mentions || []);
+  const [editHashtags, setEditHashtags] = useState<string[]>(post.hashtags || []);
+  const [editSugMentions, setEditSugMentions] = useState<string[]>((post.suggestedMentions || []).filter(m => !(post.mentions || []).includes(m)));
+  const [editSugHashtags, setEditSugHashtags] = useState<string[]>((post.suggestedHashtags || []).filter(h => !(post.hashtags || []).includes(h)));
 
   const handleReply = async () => {
     if (!replyText.trim()) return;
@@ -263,8 +275,34 @@ function PostCard({
 
   const handleEditSave = () => {
     if (editText.trim()) {
-      onEdit(post.id, editText.trim());
+      onEdit(post.id, editText.trim(), {
+        mentions: editMentions,
+        hashtags: editHashtags,
+        suggestedMentions: editSugMentions,
+        suggestedHashtags: editSugHashtags
+      });
       setIsEditing(false);
+    }
+  };
+
+  const handleEditCancel = () => {
+    setEditText(post.content);
+    setEditMentions(post.mentions || []);
+    setEditHashtags(post.hashtags || []);
+    setEditSugMentions(post.suggestedMentions || []);
+    setEditSugHashtags(post.suggestedHashtags || []);
+    setIsEditing(false);
+  };
+
+  const handlePersonNav = (name: string) => {
+    const stored = localStorage.getItem('personMentions');
+    if (stored) {
+      const people = JSON.parse(stored);
+      const found = people.find((p: any) => p.name === name || (p.aliases && p.aliases.includes(name)));
+      if (found) {
+        router.push('/people/' + found.id);
+        return;
+      }
     }
   };
 
@@ -319,8 +357,33 @@ function PostCard({
                 rows={4}
                 className="w-full"
               />
+              <div className="border rounded-md p-3 bg-muted/30">
+                <p className="text-xs font-semibold mb-2">タグの編集 (クリックで採用/未採用の切り替え)</p>
+                <div className="flex flex-wrap gap-2">
+                  {editMentions.map(m => (
+                    <button key={'em-'+m} onClick={() => { setEditMentions(p => p.filter(x => x !== m)); setEditSugMentions(p => [...p, m]); }} className="text-sm bg-blue-50 text-blue-700 border border-blue-200 rounded px-2 py-1">
+                      @{m} ×
+                    </button>
+                  ))}
+                  {editHashtags.map(h => (
+                    <button key={'eh-'+h} onClick={() => { setEditHashtags(p => p.filter(x => x !== h)); setEditSugHashtags(p => [...p, h]); }} className="text-sm bg-green-50 text-green-700 border border-green-200 rounded px-2 py-1">
+                      #{h} ×
+                    </button>
+                  ))}
+                  {editSugMentions.map(m => (
+                    <button key={'esm-'+m} onClick={() => { setEditSugMentions(p => p.filter(x => x !== m)); setEditMentions(p => [...p, m]); }} className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 opacity-60 hover:opacity-100">
+                      @{m} +
+                    </button>
+                  ))}
+                  {editSugHashtags.map(h => (
+                    <button key={'esh-'+h} onClick={() => { setEditSugHashtags(p => p.filter(x => x !== h)); setEditHashtags(p => [...p, h]); }} className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 opacity-60 hover:opacity-100">
+                      #{h} +
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="flex gap-2 justify-end">
-                <Button size="sm" variant="outline" onClick={() => setIsEditing(false)}>
+                <Button size="sm" variant="outline" onClick={handleEditCancel}>
                   キャンセル
                 </Button>
                 <Button size="sm" onClick={handleEditSave}>
@@ -331,10 +394,47 @@ function PostCard({
           ) : (
             <>
               <p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap cursor-pointer hover:opacity-80" onClick={() => router.push(`/post/${post.id}`)}>{renderHighlighted(post.content)}</p>
-              {post.hashtags.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {post.hashtags.map(tag => (
-                    <span key={tag} className="text-xs bg-green-50 text-green-700 rounded px-1.5 py-0.5">#{tag}</span>
+              
+              {/* 抽出されたタグを表示 */}
+                            {((post.mentions?.length ?? 0) > 0 || (post.hashtags?.length ?? 0) > 0 || (post.suggestedMentions?.length ?? 0) > 0 || (post.suggestedHashtags?.length ?? 0) > 0) && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {post.mentions?.map(mention => (
+                    <button 
+                      key={`m-${mention}`}
+                      onClick={(e) => { e.stopPropagation(); handlePersonNav(mention); }}
+                      className="text-sm bg-blue-50 text-blue-700 rounded px-2 py-1 hover:bg-blue-100"
+                      title="詳細を見る"
+                    >
+                      @{mention}
+                    </button>
+                  ))}
+                  {post.hashtags?.map(tag => (
+                    <button 
+                      key={`h-${tag}`}
+                      onClick={(e) => { e.stopPropagation(); router.push('/notes/' + tag); }}
+                      className="text-sm bg-green-50 text-green-700 rounded px-2 py-1 hover:bg-green-100"
+                      title="ノートを見る"
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+                  {post.suggestedMentions?.filter(m => !(post.mentions || []).includes(m)).map(mention => (
+                    <span 
+                      key={`sug-m-${mention}`}
+                      className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-default"
+                      title="未採用のタグ（編集で採用できます）"
+                    >
+                      @{mention}
+                    </span>
+                  ))}
+                  {post.suggestedHashtags?.filter(h => !(post.hashtags || []).includes(h)).map(tag => (
+                    <span 
+                      key={`sug-h-${tag}`}
+                      className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-default"
+                      title="未採用のタグ（編集で採用できます）"
+                    >
+                      #{tag}
+                    </span>
                   ))}
                 </div>
               )}
@@ -400,13 +500,30 @@ function PostCard({
 }
 
 export default function DiaryFeed() {
+  const { hasTask } = useAiTasks();
+  
+  const updateAndSavePosts = (updater: (prev: DiaryPost[]) => DiaryPost[]) => {
+    const current = getStoredPosts();
+    const next = updater(current);
+    saveStoredPosts(next);
+  };
+
+  useEffect(() => {
+    const handleSync = () => {
+      const saved = localStorage.getItem('diaryPosts');
+      if (saved) setPosts(JSON.parse(saved));
+    };
+    window.addEventListener(POSTS_UPDATED_EVENT, handleSync);
+    return () => window.removeEventListener(POSTS_UPDATED_EVENT, handleSync);
+  }, []);
+
   const t = useTranslations('feed');
   const locale = useLocale();
   const router = useRouter();
   const [posts, setPosts] = useState<DiaryPost[]>([]);
   const [text, setText] = useState('');
   const [isPosting, setIsPosting] = useState(false);
-  const [aiReplyingId, setAiReplyingId] = useState<string | null>(null);
+  
   const [aiPreReplyingId, setAiPreReplyingId] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(false);
   const [userName, setUserName] = useState('');
@@ -465,7 +582,7 @@ export default function DiaryFeed() {
         const initialPosts: DiaryPost[] = initialData.map((item: any) => ({
           id: generateId(),
           content: item.content,
-          createdAt: t('justNow'),
+          createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
           mentions: parseMentions(item.content),
           hashtags: parseHashtags(item.content),
           aiReplies: [],
@@ -592,18 +709,52 @@ export default function DiaryFeed() {
     const newPost: DiaryPost = {
       id: generateId(),
       content: text.trim(),
-      createdAt: t('justNow'),
+      createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
       mentions: parseMentions(text),
       hashtags: parseHashtags(text),
       aiReplies: [],
       isAiPost: false,
     };
 
-    setPosts(prev => [newPost, ...prev]);
+    updateAndSavePosts(prev => [newPost, ...prev]);
     const postTextCopy = text;
     setText('');
     setIsPosting(false);
-    setAiReplyingId(newPost.id);
+    addAiTask(newPost.id, 'replying');
+
+    // AI抽出タスクを非同期で開始
+    analyzeDiaryTermsAction(postTextCopy, locale).then(analysis => {
+      if (analysis && !analysis.error) {
+        updateAndSavePosts(prev => prev.map(p => {
+          if (p.id === newPost.id) {
+            // 元々のタグと統合
+            const newMentions = p.mentions;
+            const newHashtags = p.hashtags;
+            return {
+              ...p,
+              mentions: newMentions,
+              hashtags: newHashtags,
+              suggestedMentions: (analysis.mentions || []).filter((m: string) => !newMentions.includes(m)),
+              suggestedHashtags: (analysis.hashtags || []).filter((h: string) => !newHashtags.includes(h))
+            };
+          }
+          return p;
+        }));
+
+        // AIが見つけた人物メンションがあれば、ペルソナ登録フローをトリガーする
+        if (analysis.mentions && analysis.mentions.length > 0) {
+          setPendingMentions(prev => {
+            const added = analysis.mentions.filter((m: string) => !prev.includes(m) && !mentions.includes(m));
+            return added.length > 0 ? [...prev, ...added] : prev;
+          });
+          if (!pendingPostId) {
+             setPendingPostId(newPost.id);
+          }
+        }
+      }
+    }).catch(err => {
+      console.error('Failed to analyze tags with AI:', err);
+    });
 
     const mentions = extractPersonMentions(postTextCopy);
     console.log('Extracted mentions from post:', mentions);
@@ -619,32 +770,45 @@ export default function DiaryFeed() {
       const customPersonas = stored ? JSON.parse(stored) : null;
       const result = await generateDiaryReplyAction(newPost.content, locale, undefined, undefined, customPersonas);
       console.log('Reply result:', result);
+      
       if (result.reply && result.reply.trim()) {
         let replyContent = result.reply.trim();
-        let personaName = '';
+        let newAiReplies: AIReply[] = [];
+        
         try {
           const parsed = JSON.parse(replyContent);
-          if (parsed.content) {
-            replyContent = parsed.content;
-            personaName = parsed.personaName || '';
+          
+          if (parsed.replies && Array.isArray(parsed.replies)) {
+            newAiReplies = parsed.replies.map((r: any) => {
+              const personaName = r.personaName || '';
+              const personaInfo = personaName ? getPersonaByName(personaName, locale) : getRandomPersona(locale);
+              if (personaName) savePersonaMemory(personaName, newPost.content, r.content);
+              return { id: generateId(), content: r.content, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: personaInfo, isUser: false };
+            });
+          } else if (parsed.content) {
+            const personaName = parsed.personaName || '';
+            const personaInfo = personaName ? getPersonaByName(personaName, locale) : getRandomPersona(locale);
+            if (personaName) savePersonaMemory(personaName, newPost.content, parsed.content);
+            newAiReplies = [{ id: generateId(), content: parsed.content, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: personaInfo, isUser: false }];
           }
         } catch {
           // JSON解析失敗時は元のテキストを使用
         }
-        const personaInfo = personaName ? getPersonaByName(personaName, locale) : getRandomPersona(locale);
-        const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: t('justNow'), persona: personaInfo, isUser: false };
-        if (personaName) {
-          savePersonaMemory(personaName, newPost.content, replyContent);
+        
+        if (newAiReplies.length === 0) {
+          const personaInfo = getRandomPersona(locale);
+          newAiReplies = [{ id: generateId(), content: replyContent, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: personaInfo, isUser: false }];
         }
-        setPosts(prev => prev.map(p => p.id === newPost.id ? { ...p, aiReplies: [aiReply] } : p));
-        console.log('Post updated with reply:', aiReply);
+        
+        updateAndSavePosts(prev => prev.map(p => p.id === newPost.id ? { ...p, aiReplies: newAiReplies } : p));
+        console.log('Post updated with replies:', newAiReplies);
       } else if (result.error) {
         console.error('API Error:', result.error);
       }
     } catch (error) {
       console.error('Failed to generate reply:', error);
     } finally {
-      setAiReplyingId(null);
+      removeAiTask(newPost.id, 'replying');
     }
   };
 
@@ -698,9 +862,9 @@ export default function DiaryFeed() {
       }
     }
 
-    const userReply: AIReply = { id: generateId(), content: replyText, createdAt: t('justNow'), isUser: true };
+    const userReply: AIReply = { id: generateId(), content: replyText, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), isUser: true };
     
-    setPosts(prev => prev.map(post => {
+    updateAndSavePosts(prev => prev.map(post => {
       if (post.id === targetPostId) {
         return {
           ...post,
@@ -710,8 +874,41 @@ export default function DiaryFeed() {
       return post;
     }));
 
-    setAiReplyingId(replyId);
+    addAiTask(replyId, 'replying');
     
+    // AI抽出タスクを非同期で開始（返信文も対象）
+    analyzeDiaryTermsAction(replyText, locale).then(analysis => {
+      if (analysis && !analysis.error) {
+        updateAndSavePosts(prev => prev.map(p => {
+          if (p.id === targetPostId) {
+            const newMentions = p.mentions || [];
+            const newHashtags = p.hashtags || [];
+            return {
+              ...p,
+              mentions: newMentions,
+              hashtags: newHashtags,
+              suggestedMentions: (analysis.mentions || []).filter((m: string) => !newMentions.includes(m)),
+              suggestedHashtags: (analysis.hashtags || []).filter((h: string) => !newHashtags.includes(h))
+            };
+          }
+          return p;
+        }));
+
+        if (analysis.mentions && analysis.mentions.length > 0) {
+          setPendingMentions(prev => {
+            const mentionsInText = extractPersonMentions(replyText);
+            const added = analysis.mentions.filter((m: string) => !prev.includes(m) && !mentionsInText.includes(m));
+            return added.length > 0 ? [...prev, ...added] : prev;
+          });
+          if (!pendingPostId) {
+             setPendingPostId(targetPostId);
+          }
+        }
+      }
+    }).catch(err => {
+      console.error('Failed to analyze reply tags with AI:', err);
+    });
+
     const mentions = extractPersonMentions(replyText);
     console.log('Extracted mentions from reply:', mentions);
     if (mentions.length > 0) {
@@ -756,11 +953,11 @@ export default function DiaryFeed() {
                     const reply = replies[replyIndex];
                     const replyPersonaName = reply.personaName || respondingPersona?.name;
                     const personaInfo = replyPersonaName ? getPersonaByName(replyPersonaName, locale) : respondingPersona;
-                    const aiReply: AIReply = { id: generateId(), content: reply.content || reply, createdAt: t('justNow'), persona: personaInfo };
+                    const aiReply: AIReply = { id: generateId(), content: reply.content || reply, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: personaInfo };
                     if (replyPersonaName) {
                       savePersonaMemory(replyPersonaName, replyText, reply.content || reply);
                     }
-                    setPosts(prev => prev.map(post => ({
+                    updateAndSavePosts(prev => prev.map(post => ({
                       ...post,
                       aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
                     })));
@@ -768,54 +965,96 @@ export default function DiaryFeed() {
                   }
                   setAiPreReplyingId(null);
                   if (replyIndex >= replies.length) {
-                    setAiReplyingId(null);
+                    removeAiTask(replyId, 'replying');
                   }
                 }, time);
               }
             } else {
-              setAiReplyingId(null);
+              removeAiTask(replyId, 'replying');
             }
           } else if (parsed.content) {
             // 単一の返信が返ってきた場合
             replyContent = parsed.content;
             personaName = parsed.personaName || respondingPersona?.name || '';
             const personaInfo = personaName ? getPersonaByName(personaName, locale) : respondingPersona;
-            const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: t('justNow'), persona: personaInfo };
+            const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: personaInfo };
             if (personaName) {
               savePersonaMemory(personaName, replyText, replyContent);
             }
-            setPosts(prev => prev.map(post => ({
+            updateAndSavePosts(prev => prev.map(post => ({
               ...post,
               aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
             })));
-            setAiReplyingId(null);
+            removeAiTask(replyId, 'replying');
           } else {
             // JSON形式だが想定外の形式
-            const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: t('justNow'), persona: respondingPersona };
-            setPosts(prev => prev.map(post => ({
+            const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: respondingPersona };
+            updateAndSavePosts(prev => prev.map(post => ({
               ...post,
               aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
             })));
-            setAiReplyingId(null);
+            removeAiTask(replyId, 'replying');
           }
         } catch {
           // JSON解析失敗時は元のテキストを使用
-          const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: t('justNow'), persona: respondingPersona };
-          setPosts(prev => prev.map(post => ({
+          const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: respondingPersona };
+          updateAndSavePosts(prev => prev.map(post => ({
             ...post,
             aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
           })));
-          setAiReplyingId(null);
+          removeAiTask(replyId, 'replying');
         }
       } else if (result.error) {
         console.error('API Error:', result.error);
-        setAiReplyingId(null);
+        removeAiTask(replyId, 'replying');
       }
     } catch (error) {
       console.error('Failed to generate reply:', error);
-      setAiReplyingId(null);
+      removeAiTask(replyId, 'replying');
       setAiPreReplyingId(null);
     }
+  };
+
+  const handleRejectTag = (postId: string, type: 'mention' | 'hashtag', value: string) => {
+    updateAndSavePosts(prev => prev.map(p => {
+      if (p.id === postId) {
+        if (type === 'mention') {
+          return {
+            ...p,
+            mentions: (p.mentions || []).filter(m => m !== value),
+            suggestedMentions: [...(p.suggestedMentions || []), value]
+          };
+        } else {
+          return {
+            ...p,
+            hashtags: (p.hashtags || []).filter(h => h !== value),
+            suggestedHashtags: [...(p.suggestedHashtags || []), value]
+          };
+        }
+      }
+      return p;
+    }));
+  };
+
+  const handleApproveTag = (postId: string, type: 'mention' | 'hashtag', value: string) => {
+    updateAndSavePosts(prev => prev.map(p => {
+      if (p.id === postId) {
+        if (type === 'mention') {
+          return {
+            ...p,
+            mentions: [...(p.mentions || []), value],
+            suggestedMentions: (p.suggestedMentions || []).filter(m => m !== value)
+          };
+        } else {
+          return {
+            ...p,
+            hashtags: [...(p.hashtags || []), value],
+            suggestedHashtags: (p.suggestedHashtags || []).filter(h => h !== value)
+          };
+        }
+      }
+      return p;
+    }));
   };
 
   return (
@@ -844,12 +1083,19 @@ export default function DiaryFeed() {
           key={post.id}
           post={post}
           onReply={handleReply}
-          onDelete={(postId) => setPosts(prev => prev.filter(p => p.id !== postId))}
-          onEdit={(postId, content) => setPosts(prev => prev.map(p => p.id === postId ? { ...p, content } : p))}
-          aiReplying={aiReplyingId === post.id}
+          onDelete={(postId) => updateAndSavePosts(prev => prev.filter(p => p.id !== postId))}
+          onEdit={(postId, content, tags) => updateAndSavePosts(prev => prev.map(p => {
+            if (p.id === postId) {
+              return tags ? { ...p, content, ...tags } : { ...p, content };
+            }
+            return p;
+          }))}
+          aiReplying={hasTask(post.id, 'replying')}
           aiPreReplying={aiPreReplyingId === post.id}
           userName={userName}
           userIcon={userIcon}
+          onApproveTag={handleApproveTag}
+          onRejectTag={handleRejectTag}
         />
       ))}
 
