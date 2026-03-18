@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useCallback } from 'react';
+import type { KeyboardEvent } from 'react';
 import { cn } from '@/lib/utils';
 
 type RichTextareaProps = {
@@ -9,6 +10,8 @@ type RichTextareaProps = {
   placeholder?: string;
   className?: string;
   rows?: number;
+  submitOnEnter?: boolean;
+  onSubmit?: () => void;
 };
 
 function highlight(text: string) {
@@ -35,7 +38,15 @@ function highlight(text: string) {
   return escaped;
 }
 
-export default function RichTextarea({ value, onChange, placeholder, className, rows = 4 }: RichTextareaProps) {
+export default function RichTextarea({
+  value,
+  onChange,
+  placeholder,
+  className,
+  rows = 4,
+  submitOnEnter = false,
+  onSubmit,
+}: RichTextareaProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
 
@@ -44,6 +55,17 @@ export default function RichTextarea({ value, onChange, placeholder, className, 
       backdropRef.current.scrollTop = textareaRef.current.scrollTop;
     }
   }, []);
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!submitOnEnter) return;
+    if (event.key !== 'Enter' || event.shiftKey) return;
+
+    const nativeEvent = event.nativeEvent as KeyboardEvent & { isComposing?: boolean; keyCode?: number };
+    if (nativeEvent.isComposing || nativeEvent.keyCode === 229) return;
+
+    event.preventDefault();
+    onSubmit?.();
+  };
 
   return (
     <div className="relative">
@@ -58,6 +80,7 @@ export default function RichTextarea({ value, onChange, placeholder, className, 
         value={value}
         onChange={e => onChange(e.target.value)}
         onScroll={syncScroll}
+        onKeyDown={handleKeyDown}
         placeholder={placeholder}
         rows={rows}
         className={cn(

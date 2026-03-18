@@ -1,6 +1,6 @@
 'use server';
 
-import type { Conversation, Person, PersonMention, DiaryPost, Note } from '@/lib/types';
+import type { Conversation, Person, DiaryPost, Note, PersonMention, AIReply } from '@/lib/types';
 import { cookies } from 'next/headers';
 import { GoogleGenAI, Type } from '@google/genai';
 
@@ -66,6 +66,65 @@ function extractHashtags(content: string): string[] {
   const regex = /#[\w\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]+/g;
   const matches = content.match(regex) || [];
   return matches.map(tag => tag.slice(1));
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function splitIntoSentences(content: string): string[] {
+  return content
+    .split(/(?<=[。！？.!?])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function extractPersonRelatedExcerpt(content: string, keywords: string[]): string {
+  const sentences = splitIntoSentences(content);
+  if (sentences.length === 0) return '';
+
+  const keywordRegexes = keywords
+    .filter(Boolean)
+    .map((k) => new RegExp(`(?:@)?${escapeRegExp(k)}`, 'i'));
+
+  const selectedIndexes = new Set<number>();
+
+  sentences.forEach((sentence, index) => {
+    const matched = keywordRegexes.some((regex) => regex.test(sentence));
+    if (!matched) return;
+
+    selectedIndexes.add(index);
+    // Keep one following sentence for minimal context.
+    if (index + 1 < sentences.length) {
+      selectedIndexes.add(index + 1);
+    }
+  });
+
+  if (selectedIndexes.size === 0) return '';
+
+  return Array.from(selectedIndexes)
+    .sort((a, b) => a - b)
+    .map((i) => sentences[i])
+    .join(' ')
+    .trim();
+}
+
+function flattenReplyContents(replies: AIReply[] = []): string[] {
+  const collected: string[] = [];
+
+  const visit = (nodes: AIReply[]) => {
+    for (const node of nodes) {
+      if (typeof node.content === 'string' && node.content.trim()) {
+        collected.push(node.content.trim());
+      }
+      if (node.replies && node.replies.length > 0) {
+        visit(node.replies);
+      }
+    }
+  };
+
+  visit(replies);
+  return collected;
 }
 
 export async function saveApiKeyAction(key: string) {
@@ -352,11 +411,53 @@ export async function generatePersonSummaryAction(person: PersonMention, posts: 
   const isEnglish = locale === 'en';
   const now = Date.now();
   
-  // Build conversation text with relative dates
-  const conversationText = posts.map(p => {
+  const targetKeywords = [person.name, ...(person.aliases || [])]
+    .map((k) => (k || '').trim())
+    .filter(Boolean);
+
+  type AnalysisEntry = {
+    timestamp?: number;
+    postContent: string;
+    replyContents: string[];
+  };
+
+  const relatedEntries = posts
+    .map((p): AnalysisEntry | null => {
+      const postExcerpt = extractPersonRelatedExcerpt(p.content, targetKeywords);
+      const replyContents = flattenReplyContents(p.aiReplies || []);
+      const relatedReplyExcerpts = replyContents
+        .map((reply) => extractPersonRelatedExcerpt(reply, targetKeywords))
+        .filter(Boolean);
+      const mentionsTargetPerson = (p.mentions || []).some((m) => targetKeywords.includes(m));
+
+      const selectedPostContent = postExcerpt || (mentionsTargetPerson ? p.content : '');
+      const selectedReplyContents = relatedReplyExcerpts.slice(0, 8);
+
+      if (!selectedPostContent && selectedReplyContents.length === 0) {
+        return null;
+      }
+
+      return {
+        timestamp: p.timestamp,
+        postContent: selectedPostContent,
+        replyContents: selectedReplyContents,
+      };
+    })
+    .filter((entry): entry is AnalysisEntry => entry !== null);
+
+  const fallbackEntries: AnalysisEntry[] = posts.map((p) => ({
+    timestamp: p.timestamp,
+    postContent: p.content,
+    replyContents: flattenReplyContents(p.aiReplies || []).slice(0, 4),
+  }));
+
+  const sourceEntries = relatedEntries.length > 0 ? relatedEntries : fallbackEntries;
+
+  // Build conversation text with relative dates (friend-related post + replies).
+  const conversationText = sourceEntries.map(entry => {
     let dateInfo = '';
-    if (p.timestamp) {
-      const diff = now - p.timestamp;
+    if (entry.timestamp) {
+      const diff = now - entry.timestamp;
       const days = Math.floor(diff / (1000 * 60 * 60 * 24));
       if (days === 0) {
         dateInfo = isEnglish ? '[Today]' : '【今日】';
@@ -372,12 +473,20 @@ export async function generatePersonSummaryAction(person: PersonMention, posts: 
         dateInfo = isEnglish ? `[${months} months ago]` : `【${months}ヶ月前】`;
       }
     }
-    return `${dateInfo}\n${p.content}`;
+    const replyText = entry.replyContents.length > 0
+      ? entry.replyContents
+          .map((reply, index) => `${isEnglish ? 'Reply' : '返信'}${index + 1}: ${reply}`)
+          .join('\n')
+      : isEnglish
+        ? 'No relevant replies'
+        : '関連返信なし';
+
+    return `${dateInfo}\n${isEnglish ? 'Post' : '投稿'}: ${entry.postContent}\n${replyText}`;
   }).join('\n---\n');
   
   const prompt = isEnglish
-    ? `Analyze the following conversation history with ${person.name} and provide:\n1. A brief summary (2-3 sentences) of what topics have been discussed\n2. Key interests or characteristics of this person\n3. 3 suggested topics for the next conversation\n\nIMPORTANT: When summarizing events, consider the post dates. If a post from 3 days ago mentions "yesterday's event", that event occurred 4 days ago. Do NOT specify exact times unless explicitly mentioned in the posts.\n\nConversation history:\n${conversationText}\n\nReturn in JSON format: {"summary": "...", "characteristics": "...", "nextTopics": ["topic1", "topic2", "topic3"]}`
-    : `以下の${person.name}さんとの会話履歴を分析して、以下を提供してください：\n1. これまで話題にした内容の簡潔なサマリー（2-3文）\n2. この人の主な関心事や特徴\n3. 次の会話で話すべき3つのおすすめトピック\n\n重要：イベントを要約する際、投稿日時を考慮してください。3日前の投稿で「昨日の出来事」と言及されていれば、そのイベントは4日前に発生したと判断してください。投稿に明記されていない限り、正確な時間の指定は避けてください。\n\n会話履歴：\n${conversationText}\n\nJSON形式で返してください: {"summary": "...", "characteristics": "...", "nextTopics": ["トピック1", "トピック2", "トピック3"]}`;
+    ? `Analyze the following post/reply excerpts related to ${person.name} and provide:\n1. A brief summary (2-3 sentences) of topics specifically about this person\n2. Key interests or characteristics of this person\n3. 3 suggested topics for the next conversation with this person\n\nIMPORTANT:\n- Use both post text and reply text as evidence.\n- Focus only on content related to ${person.name}.\n- Ignore unrelated diary context even if it appears in the same thread.\n- Consider post dates when interpreting events.\n\nPerson-related excerpts:\n${conversationText}\n\nReturn in JSON format: {"summary": "...", "characteristics": "...", "nextTopics": ["topic1", "topic2", "topic3"]}`
+    : `以下の${person.name}さんに関する投稿と返信の抜粋を分析して、以下を提供してください：\n1. この人に関する話題の簡潔なサマリー（2-3文）\n2. この人の主な関心事や特徴\n3. 次の会話で話すべき3つのおすすめトピック\n\n重要：\n- 投稿本文だけでなく返信内容も根拠として使ってください。\n- ${person.name}さんに関する内容のみを対象にしてください。\n- 同じスレッド内に無関係な文脈があっても無視してください。\n- 投稿日時を考慮して出来事の前後関係を解釈してください。\n\n会話抜粋：\n${conversationText}\n\nJSON形式で返してください: {"summary": "...", "characteristics": "...", "nextTopics": ["トピック1", "トピック2", "トピック3"]}`;
 
   try {
     const response = await callGemini(apiKey, {

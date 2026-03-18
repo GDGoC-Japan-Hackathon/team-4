@@ -111,3 +111,13 @@ body {
 .animate-fade-in {
   animation: fade-in 0.3s ease-out;
 }
+
+.mobile-content-area {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 768px) {
+  .mobile-content-area {
+    padding-bottom: 1.5rem;
+  }
+}

@@ -104,7 +104,15 @@ function ReplyThread({ reply, onReply, aiReplying, aiPreReplying, t }: any) {
           </div>
           <p className="mt-1 text-sm leading-relaxed">{renderHighlighted(reply.content)}</p>
           <div className="mt-3 flex gap-2">
-            <RichTextarea value={replyText} onChange={setReplyText} placeholder={t('replyPlaceholder')} rows={1} className="flex-1 min-h-[36px]" />
+            <RichTextarea
+              value={replyText}
+              onChange={setReplyText}
+              placeholder={t('replyPlaceholder')}
+              rows={1}
+              className="flex-1 min-h-[36px]"
+              submitOnEnter
+              onSubmit={handleReply}
+            />
             <Button size="sm" onClick={handleReply} disabled={isReplying || !replyText.trim()} className="shrink-0">
               {isReplying ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>
@@ -180,7 +188,10 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
     console.log('Found existing person:', existing);
     
     if (existing) {
-      console.log('Person already exists, skipping to next');
+      if (post) {
+        addPersonMention(currentName, post.id, existing.id);
+      }
+      console.log('Person already exists, linked post and moving to next');
       setCurrentMentionIndex(prev => prev + 1);
     } else {
       console.log('New person, opening dialog');
@@ -496,15 +507,15 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
   const currentMention = pendingMentions[currentMentionIndex];
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className="mx-auto max-w-2xl space-y-5">
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" onClick={() => router.back()}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <h1 className="text-2xl font-bold">投稿</h1>
+        <h1 className="text-xl font-bold sm:text-2xl">投稿</h1>
       </div>
 
-      <div className="rounded-xl border bg-card p-6 space-y-4">
+      <div className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
         <div className="flex gap-4">
           {post.isAiPost ? (
             <div className="h-12 w-12 shrink-0 rounded-full bg-accent flex items-center justify-center text-accent-foreground">
@@ -569,13 +580,21 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
         </div>
       </div>
 
-      <div className="rounded-xl border bg-card p-6 space-y-4">
+      <div className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
         <div className="flex gap-4">
           <Avatar className="h-10 w-10 shrink-0">
             <AvatarFallback className="bg-primary text-primary-foreground text-xs">Me</AvatarFallback>
           </Avatar>
           <div className="flex-1 w-full space-y-3">
-            <RichTextarea value={replyText} onChange={setReplyText} placeholder={t('replyPlaceholder')} rows={4} className="w-full" />
+            <RichTextarea
+              value={replyText}
+              onChange={setReplyText}
+              placeholder={t('replyPlaceholder')}
+              rows={4}
+              className="w-full"
+              submitOnEnter
+              onSubmit={handleTopLevelReply}
+            />
             <div className="flex justify-end">
               <Button onClick={handleTopLevelReply} disabled={isReplying || !replyText.trim()} className="gap-2">
                 {isReplying ? (
@@ -590,7 +609,7 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
       </div>
 
       {post.aiReplies.length > 0 && (
-        <div className="rounded-xl border bg-card p-6 space-y-6">
+        <div className="space-y-6 rounded-xl border bg-card p-4 sm:p-6">
           {post.aiReplies.map(reply => (
             <div key={reply.id} className="animate-float-up">
               <ReplyThread reply={reply} onReply={handleReply} aiReplying={false} aiPreReplying={false} t={t} />

@@ -56,19 +56,19 @@ export default function DashboardPage() {
   }, []);
 
   return (
-    <div className="container mx-auto max-w-5xl">
-      <div className="mb-6 space-y-1">
+    <div className="mx-auto w-full max-w-5xl">
+      <div className="mb-5 space-y-1">
         <div className="flex items-center gap-3">
           {userName && (
             <div className="h-10 w-10 rounded-full bg-accent flex items-center justify-center text-accent-foreground">
               {ICON_MAP[userIcon] || ICON_MAP['smile']}
             </div>
           )}
-          <h1 className="font-headline text-3xl font-bold tracking-tight md:text-4xl">
+          <h1 className="font-headline text-2xl font-bold tracking-tight sm:text-3xl md:text-4xl">
             {userName ? `${t('dashboard.title')}、${userName}さん` : t('dashboard.title')}
           </h1>
         </div>
-        <p className="text-muted-foreground">{t('dashboard.subtitle')}</p>
+        <p className="text-sm text-muted-foreground">{t('dashboard.subtitle')}</p>
       </div>
 
       <DiaryFeed />

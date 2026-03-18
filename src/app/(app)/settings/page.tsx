@@ -13,12 +13,12 @@ export default async function SettingsPage() {
   const hasKey = await getApiKeyStatusAction();
 
   return (
-    <div className="container mx-auto max-w-3xl">
-      <div className="mb-8">
-        <h1 className="font-headline text-3xl font-bold tracking-tight md:text-4xl">
+    <div className="mx-auto w-full max-w-3xl">
+      <div className="mb-6">
+        <h1 className="font-headline text-2xl font-bold tracking-tight sm:text-3xl md:text-4xl">
           {t('title')}
         </h1>
-        <p className="mt-2 text-muted-foreground">{t('subtitle')}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{t('subtitle')}</p>
       </div>
 
       <div className="space-y-6">
@@ -53,7 +53,7 @@ export default async function SettingsPage() {
             </CardTitle>
             <CardDescription>{t('dataManagementDesc')}</CardDescription>
           </CardHeader>
-          <CardContent className="flex gap-4">
+          <CardContent className="flex flex-col gap-3 sm:flex-row">
             <Button variant="outline" disabled>
               <FileDown className="mr-2 h-4 w-4" /> {t('exportData')}
             </Button>

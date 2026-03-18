@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Trash2, ChevronRight, ChevronLeft } from 'lucide-react';
+import { Trash2, ChevronRight } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import type { Note, PersonMention, DiaryPost } from '@/lib/types';
 
@@ -36,7 +36,6 @@ export default function NotesPage() {
   const router = useRouter();
   const [notes, setNotes] = useState<Note[]>([]);
   const [personMentions, setPersonMentions] = useState<PersonMention[]>([]);
-  const [carouselIndex, setCarouselIndex] = useState(0);
 
   useEffect(() => {
     const loadData = () => {
@@ -105,22 +104,35 @@ export default function NotesPage() {
     router.push(`/people/${personId}`);
   };
 
-  const visiblePeople = personMentions.slice(carouselIndex, carouselIndex + 5);
-  const hasMoreLeft = carouselIndex > 0;
-  const hasMoreRight = carouselIndex + 5 < personMentions.length;
+  const getPostTimestamp = (timestamp?: number, createdAt?: string) => {
+    if (timestamp) return timestamp;
+    if (!createdAt) return 0;
+    const parsed = new Date(createdAt).getTime();
+    return Number.isNaN(parsed) ? 0 : parsed;
+  };
+
+  const sortedPersonMentions = [...personMentions].sort((a, b) => {
+    const aLatest = a.posts.length > 0
+      ? Math.max(...a.posts.map((post) => getPostTimestamp(post.timestamp, post.createdAt)))
+      : 0;
+    const bLatest = b.posts.length > 0
+      ? Math.max(...b.posts.map((post) => getPostTimestamp(post.timestamp, post.createdAt)))
+      : 0;
+    return bLatest - aLatest;
+  });
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="mx-auto w-full max-w-4xl space-y-5">
       <div>
-        <h1 className="text-3xl font-bold">{t('title')}</h1>
-        <p className="text-muted-foreground">{t('subtitle')}</p>
+        <h1 className="text-2xl font-bold sm:text-3xl">{t('title')}</h1>
+        <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
       </div>
 
       {/* 人物メンションカルーセル */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">友だち</h2>
-          {personMentions.length > 5 && (
+          {personMentions.length > 0 && (
             <Button variant="ghost" size="sm" onClick={() => router.push('/people')}>
               全て見る
             </Button>
@@ -132,43 +144,38 @@ export default function NotesPage() {
             投稿や返信で@メンションを使用すると、ここに表示されます
           </div>
         ) : (
-          <div className="flex items-center gap-2">
-            {hasMoreLeft && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setCarouselIndex(Math.max(0, carouselIndex - 1))}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-            )}
-            
-            <div className="flex gap-3 flex-1 overflow-hidden">
-              {visiblePeople.map((person) => (
+          <div className="grid gap-3">
+            {sortedPersonMentions.map((person) => {
+              const latestPost = [...person.posts].sort((a, b) => {
+                return getPostTimestamp(b.timestamp, b.createdAt) - getPostTimestamp(a.timestamp, a.createdAt);
+              })[0];
+
+              return (
                 <button
                   key={person.id}
                   onClick={() => handlePersonClick(person.id)}
-                  className="flex flex-col items-center gap-2 shrink-0 hover:opacity-80 transition-opacity"
+                  className="w-full rounded-xl border bg-card p-4 text-left transition-colors hover:bg-accent"
                 >
-                  <Avatar className="h-12 w-12">
-                    <AvatarFallback className="bg-primary text-primary-foreground">
-                      {person.name.charAt(0)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="text-xs text-center truncate max-w-[60px]">{person.name}</span>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Avatar className="h-10 w-10 shrink-0">
+                        <AvatarFallback className="bg-primary text-primary-foreground">
+                          {person.name.charAt(0)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <p className="font-medium truncate">{person.name}</p>
+                        <p className="text-xs text-muted-foreground">{person.posts.length} 件の投稿</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                  </div>
+                  <p className="mt-3 text-sm text-muted-foreground line-clamp-2">
+                    {person.analysisSummary || (latestPost ? latestPost.content : 'まだ投稿がありません')}
+                  </p>
                 </button>
-              ))}
-            </div>
-            
-            {hasMoreRight && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setCarouselIndex(Math.min(personMentions.length - 5, carouselIndex + 1))}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            )}
+              );
+            })}
           </div>
         )}
       </div>
@@ -176,53 +183,59 @@ export default function NotesPage() {
       {/* ハッシュタグノート */}
       {notes.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-muted-foreground">
+          <CardContent className="pt-6 text-center text-sm text-muted-foreground">
             {t('empty')}
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4">
-          {notes.map((note) => {
-            const recentPosts = note.posts.slice(0, 3);
-            const hasMore = note.posts.length > 3;
-            
-            return (
-              <Card key={note.id} className="cursor-pointer hover:bg-accent transition-colors" onClick={() => handleNoteClick(note.hashtag)}>
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="secondary">#{note.hashtag}</Badge>
-                      <CardDescription>{note.posts.length} {t('posts')}</CardDescription>
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {notes.map((note) => {
+              const recentPosts = note.posts.slice(0, 3);
+              const hasMore = note.posts.length > 3;
+
+              return (
+                <Card
+                  key={note.id}
+                  className="cursor-pointer transition-colors hover:bg-accent"
+                  onClick={() => handleNoteClick(note.hashtag)}
+                >
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="secondary">#{note.hashtag}</Badge>
+                        <CardDescription>{note.posts.length} {t('posts')}</CardDescription>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteNote(note.id);
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        deleteNote(note.id);
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {recentPosts.map((post) => (
-                    <div key={post.id} className="border-l-2 border-muted pl-4 py-2">
-                      <p className="text-xs text-muted-foreground">{formatTime(post.timestamp)}</p>
-                      <p className="text-sm line-clamp-2">{post.content}</p>
-                    </div>
-                  ))}
-                  {hasMore && (
-                    <div className="flex items-center justify-between pt-2 border-t">
-                      <span className="text-xs text-muted-foreground">他 {note.posts.length - 3} 件</span>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {recentPosts.map((post) => (
+                      <div key={post.id} className="border-l-2 border-muted pl-4 py-2">
+                        <p className="text-xs text-muted-foreground">{formatTime(post.timestamp)}</p>
+                        <p className="text-sm line-clamp-2">{post.content}</p>
+                      </div>
+                    ))}
+                    {hasMore && (
+                      <div className="flex items-center justify-between pt-2 border-t">
+                        <span className="text-xs text-muted-foreground">他 {note.posts.length - 3} 件</span>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

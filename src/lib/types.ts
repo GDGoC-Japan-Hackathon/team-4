@@ -12,6 +12,13 @@ export type PersonMention = {
   posts: DiaryPost[];
   photo?: string; // Base64 encoded image
   isHidden?: boolean;
+  analysisSummary?: string;
+  analysisCharacteristics?: string;
+  analysisNextTopics?: string[];
+  analysisUpdatedAt?: string;
+  analysisPostCount?: number;
+  analysisLatestPostAt?: number;
+  analysisVersion?: number;
   createdAt: string;
   updatedAt: string;
 };

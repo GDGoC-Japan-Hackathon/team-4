@@ -3,10 +3,9 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { use } from 'react';
-import { useTranslations, useLocale } from 'next-intl';
+import { Loader2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ArrowLeft, Edit2, Upload, Loader2 } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -18,6 +17,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { generatePersonSummaryAction } from '@/app/actions';
 import type { PersonMention, DiaryPost, AIReply } from '@/lib/types';
+import { PersonHeaderCard } from '@/components/person-header-card';
+import { PersonInsightSummaryCard } from '@/components/person-insight-summary-card';
+import { PersonInsightTraitsCard } from '@/components/person-insight-traits-card';
+import { PersonNextTopicsCard } from '@/components/person-next-topics-card';
+import { PersonReflectionLinkCard } from '@/components/person-reflection-link-card';
+import { PersonPostTimeline } from '@/components/person-post-timeline';
 
 function formatTime(timestamp?: number): string {
   if (!timestamp) return 'たった今';
@@ -40,15 +45,73 @@ function formatTime(timestamp?: number): string {
   return `${years}年前`;
 }
 
+function formatDateTime(iso?: string): string {
+  if (!iso) return '未分析';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '未分析';
+  return new Intl.DateTimeFormat('ja-JP', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
 interface PostWithReply {
   post: DiaryPost;
   reply?: AIReply;
 }
 
+interface ReflectionData {
+  toneLabel: string;
+  insight: string;
+}
+
+const CURRENT_ANALYSIS_VERSION = 3;
+
+function deriveReflectionData(posts: DiaryPost[]): ReflectionData | null {
+  if (posts.length === 0) return null;
+
+  const recentPosts = [...posts]
+    .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+    .slice(0, 5)
+    .map((post) => post.content)
+    .join('\n');
+
+  const positiveWords = ['楽しい', '嬉しい', '安心', 'ありがとう', '笑', '最高', '助かった'];
+  const negativeWords = ['疲れ', '不安', 'しんど', 'つらい', '落ち込', '悩み', '心配'];
+
+  let score = 0;
+  for (const word of positiveWords) {
+    if (recentPosts.includes(word)) score += 1;
+  }
+  for (const word of negativeWords) {
+    if (recentPosts.includes(word)) score -= 1;
+  }
+
+  if (score >= 2) {
+    return {
+      toneLabel: '前向き',
+      insight: 'この友人に関する最近の記録は、前向きな感情表現が多めです。次回は近況を聞きつつ、最近うまくいったことを深掘りすると会話が広がります。',
+    };
+  }
+
+  if (score <= -2) {
+    return {
+      toneLabel: '慎重',
+      insight: 'この友人に関する最近の記録には、負荷や気がかりがにじむ表現が見られます。次回は相手の様子を確認する一言から入ると自然です。',
+    };
+  }
+
+  return {
+    toneLabel: 'フラット',
+    insight: 'この友人に関する最近の記録は、感情の波が比較的安定しています。次の会話では最近の出来事を1つ具体的に聞くと、関係を深めやすくなります。',
+  };
+}
+
 export default function PersonDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const t = useTranslations('people');
-  const locale = useLocale();
   const router = useRouter();
   const [person, setPerson] = useState<PersonMention | null>(null);
   const [items, setItems] = useState<PostWithReply[]>([]);
@@ -56,23 +119,84 @@ export default function PersonDetailPage({ params }: { params: Promise<{ id: str
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [summary, setSummary] = useState<any>(null);
+  const [summaryError, setSummaryError] = useState(false);
   const [isLoadingSummary, setIsLoadingSummary] = useState(false);
+
+  const getPostTimestamp = (post: DiaryPost): number => {
+    if (post.timestamp) return post.timestamp;
+    const parsed = new Date(post.createdAt).getTime();
+    return Number.isNaN(parsed) ? 0 : parsed;
+  };
 
   const loadSummary = async () => {
     setIsLoadingSummary(true);
+    setSummaryError(false);
     try {
       const result = await generatePersonSummaryAction(person!, items.map(i => i.post));
-      setSummary(result);
+      if (result?.error) {
+        setSummaryError(true);
+      } else {
+        setSummary(result);
+      }
+
+      if (result && !result.error && typeof result.summary === 'string' && result.summary.trim()) {
+        const latestPostAt = items.length > 0 ? Math.max(...items.map((i) => getPostTimestamp(i.post))) : 0;
+        const stored = localStorage.getItem('personMentions');
+        if (stored) {
+          const people = JSON.parse(stored) as PersonMention[];
+          const updated = people.map((p) =>
+            p.id === person!.id
+              ? {
+                  ...p,
+                  analysisSummary: result.summary,
+                  analysisCharacteristics: result.characteristics,
+                  analysisNextTopics: result.nextTopics,
+                  analysisUpdatedAt: new Date().toISOString(),
+                  analysisPostCount: items.length,
+                  analysisLatestPostAt: latestPostAt,
+                  analysisVersion: CURRENT_ANALYSIS_VERSION,
+                }
+              : p
+          );
+          localStorage.setItem('personMentions', JSON.stringify(updated));
+
+          const current = updated.find((p) => p.id === person!.id);
+          if (current) {
+            setPerson(current);
+          }
+          window.dispatchEvent(new Event('personMentionsUpdated'));
+        }
+      }
     } catch (error) {
       console.error('Failed to generate summary:', error);
-      setSummary({ error: true });
+      setSummaryError(true);
     } finally {
       setIsLoadingSummary(false);
     }
   };
 
   useEffect(() => {
-    if (person && items.length > 0) {
+    if (!person) return;
+
+    if (person.analysisSummary) {
+      setSummary({
+        summary: person.analysisSummary,
+        characteristics: person.analysisCharacteristics || '',
+        nextTopics: person.analysisNextTopics || [],
+      });
+    }
+
+    if (items.length === 0) return;
+
+    const latestPostAt = Math.max(...items.map((i) => getPostTimestamp(i.post)));
+    const analyzedLatestPostAt = person.analysisLatestPostAt || 0;
+    const analyzedPostCount = person.analysisPostCount || 0;
+    const analyzedVersion = person.analysisVersion || 1;
+    const hasCachedAnalysis = !!person.analysisSummary;
+    const hasNewPosts = items.length > analyzedPostCount || latestPostAt > analyzedLatestPostAt;
+    const shouldRefreshByVersion = analyzedVersion < CURRENT_ANALYSIS_VERSION;
+
+    if (!hasCachedAnalysis || hasNewPosts || shouldRefreshByVersion) {
       loadSummary();
     }
   }, [person, items]);
@@ -151,104 +275,74 @@ export default function PersonDetailPage({ params }: { params: Promise<{ id: str
     );
   }
 
+  const latestPostAt = items.length > 0 ? Math.max(...items.map((i) => getPostTimestamp(i.post))) : 0;
+  const analyzedLatestPostAt = person.analysisLatestPostAt || 0;
+  const analyzedPostCount = person.analysisPostCount || 0;
+  const hasNewPosts = items.length > analyzedPostCount || latestPostAt > analyzedLatestPostAt;
+  const analysisStatusLabel = isLoadingSummary ? '分析中' : hasNewPosts ? '更新あり' : '最新';
+  const reflection = deriveReflectionData(items.map((item) => item.post));
+  const timelineItems = [...items].sort((a, b) => getPostTimestamp(b.post) - getPostTimestamp(a.post));
+  const hasSummary = summary && typeof summary.summary === 'string' && summary.summary.trim();
+
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => router.back()}>
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <div className="flex items-center gap-3">
-            <Avatar className="h-12 w-12">
-              {person.photo && <AvatarImage src={person.photo} alt={person.name} />}
-              <AvatarFallback className="bg-primary text-primary-foreground">
-                {person.name.charAt(0)}
-              </AvatarFallback>
-            </Avatar>
-            <div>
-              <h1 className="text-3xl font-bold">{person.name}</h1>
-              <p className="text-muted-foreground">{items.length}件の投稿・返信</p>
-            </div>
-          </div>
-        </div>
-        <Button variant="outline" size="icon" onClick={handleEdit}>
-          <Edit2 className="h-4 w-4" />
-        </Button>
-      </div>
+    <div>
+      <div className="mx-auto max-w-6xl space-y-5">
+        <PersonHeaderCard
+          name={person.name}
+          photo={person.photo}
+          postCount={items.length}
+          analysisStatusLabel={analysisStatusLabel}
+          analysisUpdatedAtLabel={formatDateTime(person.analysisUpdatedAt)}
+          onBack={() => router.back()}
+          onEdit={handleEdit}
+        />
 
-      {person.aliases.length > 0 && (
-        <div className="rounded-xl border bg-card p-4">
-          <p className="text-sm font-semibold mb-2">別名</p>
-          <div className="flex flex-wrap gap-2">
-            {person.aliases.map((alias, i) => (
-              <span key={i} className="bg-muted px-3 py-1 rounded-full text-sm">
-                {alias}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {isLoadingSummary ? (
-        <div className="rounded-xl border bg-card p-6 flex items-center justify-center gap-2 text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          <span>会話内容を分析中...</span>
-        </div>
-      ) : summary && !summary.error ? (
-        <div className="rounded-xl border bg-card p-6 space-y-4">
-          <div>
-            <h2 className="text-lg font-semibold mb-2">会話の概要</h2>
-            <p className="text-sm text-foreground">{summary.summary}</p>
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold mb-2">この人の特徴</h3>
-            <p className="text-sm text-muted-foreground">{summary.characteristics}</p>
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold mb-2">次に話すべきトピック</h3>
-            <ul className="space-y-2">
-              {summary.nextTopics && summary.nextTopics.map((topic: string, i: number) => (
-                <li key={i} className="text-sm text-muted-foreground flex items-start gap-2">
-                  <span className="text-primary font-semibold mt-0.5">•</span>
-                  <span>{topic}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      ) : null}
-
-      {items.length === 0 ? (
-        <div className="rounded-xl border bg-card p-6 text-center text-muted-foreground">
-          投稿がありません
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {items.map((item, index) => (
-            <div
-              key={`${item.post.id}-${item.reply?.id || 'post'}-${index}`}
-              onClick={() => handleItemClick(item.post.id)}
-              className="rounded-xl border bg-card p-4 cursor-pointer hover:bg-accent transition-colors"
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="font-semibold text-sm">
-                      {item.reply ? item.reply.persona?.name || 'AI' : (item.post.isAiPost ? item.post.persona?.name : 'You')}
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="space-y-4">
+            {person.aliases.length > 0 && (
+              <div className="rounded-xl border bg-card p-4">
+                <p className="mb-2 text-sm font-semibold">別名</p>
+                <div className="flex flex-wrap gap-2">
+                  {person.aliases.map((alias, i) => (
+                    <span key={i} className="rounded-full bg-muted px-3 py-1 text-sm">
+                      {alias}
                     </span>
-                    <span className="text-xs text-muted-foreground">
-                      {formatTime(item.reply?.timestamp || item.post.timestamp)}
-                    </span>
-                  </div>
-                  <p className="text-sm leading-relaxed break-words">
-                    {item.reply ? item.reply.content : item.post.content}
-                  </p>
+                  ))}
                 </div>
               </div>
-            </div>
-          ))}
+            )}
+
+            {hasSummary ? (
+              <>
+                <PersonInsightSummaryCard summary={summary.summary} isRefreshing={isLoadingSummary} />
+                <PersonNextTopicsCard topics={Array.isArray(summary.nextTopics) ? summary.nextTopics : []} />
+                <PersonInsightTraitsCard characteristics={summary.characteristics || ''} />
+              </>
+            ) : isLoadingSummary ? (
+              <div className="rounded-xl border bg-card p-6 text-muted-foreground">
+                <div className="flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>会話内容を分析中...</span>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
+                投稿を追加すると、この友人に関する分析が表示されます。
+              </div>
+            )}
+
+            {summaryError && (
+              <div className="rounded-xl border border-destructive/40 bg-card p-4 text-sm text-muted-foreground">
+                分析の更新に失敗しました。過去の表示結果がある場合はそのまま利用できます。
+              </div>
+            )}
+
+            {reflection && <PersonReflectionLinkCard toneLabel={reflection.toneLabel} insight={reflection.insight} />}
+          </div>
+
+          <PersonPostTimeline items={timelineItems} onItemClick={handleItemClick} formatTime={formatTime} />
         </div>
-      )}
+      </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-md">

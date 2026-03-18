@@ -179,6 +179,8 @@ function ReplyThread({
               placeholder={t('replyPlaceholder')}
               rows={1}
               className="flex-1 min-h-[36px]"
+              submitOnEnter
+              onSubmit={handleReply}
             />
             <Button size="sm" onClick={handleReply} disabled={isReplying || !replyText.trim()} className="shrink-0">
               {isReplying ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
@@ -490,6 +492,8 @@ function PostCard({
           placeholder={t('replyPlaceholder')}
           rows={1}
           className="flex-1 min-h-[36px]"
+          submitOnEnter
+          onSubmit={handleReply}
         />
         <Button size="sm" onClick={handleReply} disabled={isReplying || !replyText.trim()} className="shrink-0">
           {isReplying ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
@@ -534,6 +538,48 @@ export default function DiaryFeed() {
   const [existingPeople, setExistingPeople] = useState<any[]>([]);
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
   const [pendingPostId, setPendingPostId] = useState<string | null>(null);
+
+  const syncPersonMentionsWithPosts = (latestPosts: DiaryPost[]) => {
+    try {
+      const storedPeople = localStorage.getItem('personMentions');
+      if (!storedPeople) return;
+
+      const people = JSON.parse(storedPeople) as any[];
+      const postById = new Map(latestPosts.map((p) => [p.id, p]));
+
+      const updatedPeople = people.map((person) => {
+        const aliases = person.aliases || [];
+        const mentionNames = new Set([person.name, ...aliases]);
+
+        const existingIds = new Set<string>((person.posts || []).map((p: DiaryPost) => p.id));
+        const mentionMatchedIds = latestPosts
+          .filter((post) => (post.mentions || []).some((m) => mentionNames.has(m)))
+          .map((post) => post.id);
+
+        mentionMatchedIds.forEach((id) => existingIds.add(id));
+
+        const normalizedPosts = Array.from(existingIds)
+          .map((id) => postById.get(id))
+          .filter((p): p is DiaryPost => !!p)
+          .sort((a, b) => {
+            const aTs = a.timestamp || new Date(a.createdAt).getTime() || 0;
+            const bTs = b.timestamp || new Date(b.createdAt).getTime() || 0;
+            return bTs - aTs;
+          });
+
+        return {
+          ...person,
+          posts: normalizedPosts,
+          updatedAt: new Date().toISOString(),
+        };
+      });
+
+      localStorage.setItem('personMentions', JSON.stringify(updatedPeople));
+      window.dispatchEvent(new Event('personMentionsUpdated'));
+    } catch (error) {
+      console.error('Failed to sync person mentions with posts:', error);
+    }
+  };
 
   // ユーザー名とアイコンを読み込む
   useEffect(() => {
@@ -606,6 +652,7 @@ export default function DiaryFeed() {
     if (initialized && posts.length > 0) {
       try {
         localStorage.setItem('diaryPosts', JSON.stringify(posts));
+        syncPersonMentionsWithPosts(posts);
         
         // 自分の投稿と返信のハッシュタグからNotesを生成
         const noteMap = new Map<string, DiaryPost[]>();
@@ -683,7 +730,10 @@ export default function DiaryFeed() {
     console.log('Found existing person:', existing);
     
     if (existing) {
-      console.log('Person already exists, skipping to next');
+      if (pendingPostId) {
+        addPersonMention(currentName, pendingPostId, existing.id);
+      }
+      console.log('Person already exists, linked post and moving to next');
       setCurrentMentionIndex(prev => prev + 1);
     } else {
       console.log('New person, opening dialog');
@@ -1065,7 +1115,15 @@ export default function DiaryFeed() {
           {getIconComponent(userIcon)}
         </div>
         <div className="flex-1 w-full rounded-xl border bg-card p-6 space-y-4">
-          <RichTextarea value={text} onChange={setText} placeholder={t('placeholder')} rows={8} className="w-full" />
+          <RichTextarea
+            value={text}
+            onChange={setText}
+            placeholder={t('placeholder')}
+            rows={8}
+            className="w-full"
+            submitOnEnter
+            onSubmit={handlePost}
+          />
           <div className="flex justify-end">
             <Button onClick={handlePost} disabled={isPosting || !text.trim()} className="gap-2">
               {isPosting

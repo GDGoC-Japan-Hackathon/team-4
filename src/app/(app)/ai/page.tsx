@@ -245,17 +245,17 @@ export default function AIPage() {
   };
 
   if (!isLoaded) {
-    return <div className="p-6">Loading...</div>;
+    return <div className="px-1 py-2">Loading...</div>;
   }
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-5">
       <div>
-        <h1 className="text-3xl font-bold">AI Personas</h1>
-        <p className="text-muted-foreground">Customize the AI personas that reply to your posts</p>
+        <h1 className="text-2xl font-bold sm:text-3xl">AI Personas</h1>
+        <p className="text-sm text-muted-foreground">Customize the AI personas that reply to your posts</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {personas.map((persona, index) => (
           <Card key={index} className="flex flex-col">
             <CardHeader>

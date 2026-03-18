@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { ArrowLeft, Edit2, EyeOff } from 'lucide-react';
+import { ArrowLeft, Edit2, EyeOff, MoreVertical } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -14,6 +14,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { PersonMention, DiaryPost } from '@/lib/types';
@@ -73,25 +79,25 @@ export default function PeoplePage() {
   const visiblePeople = people.filter(p => !p.isHidden);
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="mx-auto w-full max-w-3xl space-y-5">
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" onClick={() => router.back()}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div>
-          <h1 className="text-3xl font-bold">交流中の人物</h1>
-          <p className="text-muted-foreground">{visiblePeople.length}人</p>
+          <h1 className="text-2xl font-bold sm:text-3xl">交流中の人物</h1>
+          <p className="text-sm text-muted-foreground">{visiblePeople.length}人</p>
         </div>
       </div>
 
       {visiblePeople.length === 0 ? (
         <Card>
-          <CardContent className="pt-6 text-center text-muted-foreground">
-            表示できる人物メンションがありません
+          <CardContent className="pt-6 text-center text-sm text-muted-foreground">
+            まだ人物メンションがありません
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visiblePeople.map((person) => (
             <Card key={person.id} className="cursor-pointer hover:bg-accent transition-colors">
               <CardHeader>
@@ -110,25 +116,28 @@ export default function PeoplePage() {
                       <p className="text-xs text-muted-foreground">{person.posts.length}件の投稿</p>
                     </div>
                   </button>
-                  <div className="flex gap-1 shrink-0">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={() => handleEdit(person)}
-                    >
-                      <Edit2 className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                      onClick={() => handleHide(person.id)}
-                      title="非表示にする"
-                    >
-                      <EyeOff className="h-4 w-4" />
-                    </Button>
-                  </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-9 w-9 shrink-0"
+                        aria-label="人物の操作メニュー"
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => handleEdit(person)}>
+                        <Edit2 className="mr-2 h-4 w-4" />
+                        編集
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleHide(person.id)}>
+                        <EyeOff className="mr-2 h-4 w-4" />
+                        非表示
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </CardHeader>
               <CardContent>

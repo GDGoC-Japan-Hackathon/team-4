@@ -114,14 +114,14 @@ export default function NoteDetailPage({ params }: { params: Promise<{ hashtag: 
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="mx-auto w-full max-w-3xl space-y-5">
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" onClick={() => router.back()}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div>
-          <h1 className="text-3xl font-bold">#{decodeURIComponent(hashtag)}</h1>
-          <p className="text-muted-foreground">{items.length}件の投稿・返信</p>
+          <h1 className="text-2xl font-bold sm:text-3xl">#{decodeURIComponent(hashtag)}</h1>
+          <p className="text-sm text-muted-foreground">{items.length}件の投稿・返信</p>
         </div>
       </div>
 
