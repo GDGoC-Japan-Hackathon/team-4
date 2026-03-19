@@ -2,17 +2,25 @@
 import { useAiTasks } from '@/hooks/use-ai-tasks';
 import { addAiTask, removeAiTask } from '@/lib/aiTasks';
 import { saveStoredPosts, POSTS_UPDATED_EVENT } from '@/lib/postsStore';
+import { addNotification } from '@/lib/notifications';
 
 
 import { useState, useEffect } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { use } from 'react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, ChevronUp, Send, Loader2, Flower, MapPin, ChefHat, Heart, Film, Smile, Leaf, Activity, Star, Coffee, ArrowLeft, Check, X } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { ChevronDown, ChevronUp, Send, Loader2, Flower, MapPin, ChefHat, Heart, Film, Smile, Leaf, Activity, Star, Coffee, ArrowLeft, MoreVertical, Trash2, Edit2 } from 'lucide-react';
 import { generateDiaryReplyAction } from '@/app/actions';
 import RichTextarea from '@/components/rich-textarea';
+import { AiReplyLoading } from '@/components/ai-reply-loading';
 import { extractPersonMentions, getExistingPeople, findPersonByName, addPersonMention } from '@/lib/personMentions';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { DiaryPost, AIReply } from '@/lib/types';
@@ -68,7 +76,7 @@ function renderHighlighted(text: string) {
   });
 }
 
-function ReplyThread({ reply, onReply, aiReplying, aiPreReplying, t }: any) {
+function ReplyThread({ reply, onReply, aiReplying, aiPreReplying, t, highlightedReplyId }: any) {
   const [showReplies, setShowReplies] = useState(true);
   const [replyText, setReplyText] = useState('');
   const [isReplying, setIsReplying] = useState(false);
@@ -84,7 +92,10 @@ function ReplyThread({ reply, onReply, aiReplying, aiPreReplying, t }: any) {
   const hasReplies = reply.replies && reply.replies.length > 0;
 
   return (
-    <div className="space-y-3">
+    <div
+      id={`reply-${reply.id}`}
+      className={`space-y-3 rounded-md transition-colors ${highlightedReplyId === reply.id ? 'bg-amber-50' : ''}`}
+    >
       <div className="flex gap-3">
         {reply.isUser ? (
           <Avatar className="h-8 w-8 shrink-0">
@@ -129,7 +140,7 @@ function ReplyThread({ reply, onReply, aiReplying, aiPreReplying, t }: any) {
             <div className="space-y-3">
               {reply.replies!.map((nestedReply: AIReply) => (
                 <div key={nestedReply.id} className="animate-float-up">
-                  <ReplyThread reply={nestedReply} onReply={onReply} aiReplying={aiReplying} aiPreReplying={aiPreReplying} t={t} />
+                  <ReplyThread reply={nestedReply} onReply={onReply} aiReplying={aiReplying} aiPreReplying={aiPreReplying} t={t} highlightedReplyId={highlightedReplyId} />
                 </div>
               ))}
             </div>
@@ -137,10 +148,11 @@ function ReplyThread({ reply, onReply, aiReplying, aiPreReplying, t }: any) {
         </>
       )}
       {(aiReplying || aiPreReplying) && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin" />
-          {aiPreReplying ? `${t('aiName')} ${t('typing')}` : t('aiReplying')}
-        </div>
+        <AiReplyLoading
+          isPreparing={aiPreReplying}
+          preparingLabel={`${t('aiName')} ${t('typing')}`}
+          waitingLabel={t('aiReplying')}
+        />
       )}
     </div>
   );
@@ -151,9 +163,17 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
   const t = useTranslations('feed');
   const locale = useLocale();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [post, setPost] = useState<DiaryPost | null>(null);
   const [replyText, setReplyText] = useState('');
   const [isReplying, setIsReplying] = useState(false);
+  const [highlightedReplyId, setHighlightedReplyId] = useState<string | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editText, setEditText] = useState('');
+  const [editMentions, setEditMentions] = useState<string[]>([]);
+  const [editHashtags, setEditHashtags] = useState<string[]>([]);
+  const [editSugMentions, setEditSugMentions] = useState<string[]>([]);
+  const [editSugHashtags, setEditSugHashtags] = useState<string[]>([]);
   
   
   const [pendingMentions, setPendingMentions] = useState<string[]>([]);
@@ -170,6 +190,36 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
       setPost(found || null);
     }
   }, [id]);
+
+  useEffect(() => {
+    if (!post) return;
+    setEditText(post.content);
+    setEditMentions(post.mentions || []);
+    setEditHashtags(post.hashtags || []);
+    setEditSugMentions((post.suggestedMentions || []).filter(m => !(post.mentions || []).includes(m)));
+    setEditSugHashtags((post.suggestedHashtags || []).filter(h => !(post.hashtags || []).includes(h)));
+  }, [post?.id]);
+
+  useEffect(() => {
+    const replyId = searchParams.get('replyId');
+    if (!replyId || !post) return;
+
+    setHighlightedReplyId(replyId);
+    const raf = window.requestAnimationFrame(() => {
+      const target = document.getElementById(`reply-${replyId}`);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+    const timer = window.setTimeout(() => {
+      setHighlightedReplyId(null);
+    }, 3500);
+
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [searchParams, post]);
 
   useEffect(() => {
     console.log('Mention effect triggered:', { pendingMentions, currentMentionIndex });
@@ -266,6 +316,41 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
         };
       }
     });
+  };
+
+  const handleEditSave = () => {
+    if (!post || !editText.trim()) return;
+    updatePostState(prev => ({
+      ...prev,
+      content: editText.trim(),
+      mentions: editMentions,
+      hashtags: editHashtags,
+      suggestedMentions: editSugMentions,
+      suggestedHashtags: editSugHashtags,
+    }));
+    setIsEditing(false);
+  };
+
+  const handleEditCancel = () => {
+    if (!post) return;
+    setEditText(post.content);
+    setEditMentions(post.mentions || []);
+    setEditHashtags(post.hashtags || []);
+    setEditSugMentions((post.suggestedMentions || []).filter(m => !(post.mentions || []).includes(m)));
+    setEditSugHashtags((post.suggestedHashtags || []).filter(h => !(post.hashtags || []).includes(h)));
+    setIsEditing(false);
+  };
+
+  const handleDeletePost = () => {
+    if (!post) return;
+    const saved = localStorage.getItem('diaryPosts');
+    if (saved) {
+      const posts: DiaryPost[] = JSON.parse(saved);
+      const next = posts.filter((p) => p.id !== post.id);
+      saveStoredPosts(next);
+    }
+    window.dispatchEvent(new Event(POSTS_UPDATED_EVENT));
+    router.push('/dashboard');
   };
 
   
@@ -376,6 +461,13 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
             })();
             const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: t('justNow'), timestamp: Date.now(), persona: personaInfo };
             setPost(prev => prev ? { ...prev, aiReplies: findAndUpdateReply(prev.aiReplies, replyId, aiReply) } : null);
+            addNotification({
+              type: 'ai-reply',
+              postId: post.id,
+              replyId: aiReply.id,
+              personaName: aiReply.persona?.name,
+              message: aiReply.content,
+            });
             if (i === respondingPersonas.length - 1) {
               removeAiTask(replyId, 'replying');
             }
@@ -474,6 +566,13 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
               if (reply.content) {
                 const aiReply: AIReply = { id: generateId(), content: reply.content, createdAt: t('justNow'), timestamp: Date.now(), persona: personaInfo };
                 setPost(prev => prev ? { ...prev, aiReplies: [...prev.aiReplies, aiReply] } : null);
+                addNotification({
+                  type: 'ai-reply',
+                  postId: post.id,
+                  replyId: aiReply.id,
+                  personaName: aiReply.persona?.name,
+                  message: aiReply.content,
+                });
               }
               replyIndex++;
             }
@@ -527,56 +626,124 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
             </Avatar>
           )}
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold">
-                {post.isAiPost ? (post.persona?.name || t('aiName')) : 'You'}
-              </span>
-              <span className="text-sm text-muted-foreground">{formatTime(post.timestamp)}</span>
-            </div>
-            <p className="mt-2 text-base leading-relaxed whitespace-pre-wrap">{renderHighlighted(post.content)}</p>
-            {((post.mentions?.length ?? 0) > 0 || (post.hashtags?.length ?? 0) > 0 || (post.suggestedMentions?.length ?? 0) > 0 || (post.suggestedHashtags?.length ?? 0) > 0) && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {post.mentions?.map(mention => (
-                  <button 
-                    key={`m-${mention}`}
-                    onClick={(e) => { e.stopPropagation(); handlePersonNav(mention); }}
-                    className="text-sm bg-blue-50 text-blue-700 rounded px-2 py-1 hover:bg-blue-100"
-                    title="詳細を見る"
-                  >
-                    @{mention}
-                  </button>
-                ))}
-                {post.hashtags?.map(tag => (
-                  <button 
-                    key={`h-${tag}`}
-                    onClick={(e) => { e.stopPropagation(); router.push('/notes/' + tag); }}
-                    className="text-sm bg-green-50 text-green-700 rounded px-2 py-1 hover:bg-green-100"
-                    title="ノートを見る"
-                  >
-                    #{tag}
-                  </button>
-                ))}
-                {post.suggestedMentions?.filter(m => !(post.mentions || []).includes(m)).map(mention => (
-                  <button 
-                    key={`sug-m-${mention}`}
-                    onClick={(e) => { e.stopPropagation(); handleApproveTag('mention', mention); }}
-                    className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-pointer hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition-colors"
-                    title="クリックで採用"
-                  >
-                    @{mention}
-                  </button>
-                ))}
-                {post.suggestedHashtags?.filter(h => !(post.hashtags || []).includes(h)).map(tag => (
-                  <button 
-                    key={`sug-h-${tag}`}
-                    onClick={(e) => { e.stopPropagation(); handleApproveTag('hashtag', tag); }}
-                    className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-pointer hover:bg-green-50 hover:text-green-700 hover:border-green-200 transition-colors"
-                    title="クリックで採用"
-                  >
-                    #{tag}
-                  </button>
-                ))}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold">
+                  {post.isAiPost ? (post.persona?.name || t('aiName')) : 'You'}
+                </span>
+                <span className="text-sm text-muted-foreground">{formatTime(post.timestamp)}</span>
               </div>
+              {!post.isAiPost && !isEditing && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => setIsEditing(true)}>
+                      <Edit2 className="mr-2 h-4 w-4" />
+                      編集
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleDeletePost} className="text-destructive">
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      削除
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </div>
+            {isEditing ? (
+              <div className="mt-3 space-y-2">
+                <RichTextarea
+                  value={editText}
+                  onChange={setEditText}
+                  placeholder={t('placeholder')}
+                  rows={4}
+                  className="w-full"
+                />
+                <div className="border rounded-md p-3 bg-muted/30">
+                  <p className="text-xs font-semibold mb-2">タグの編集 (クリックで採用/未採用の切り替え)</p>
+                  <div className="flex flex-wrap gap-2">
+                    {editMentions.map(m => (
+                      <button key={'em-' + m} onClick={() => { setEditMentions(p => p.filter(x => x !== m)); setEditSugMentions(p => [...p, m]); }} className="text-sm bg-blue-50 text-blue-700 border border-blue-200 rounded px-2 py-1">
+                        @{m} ×
+                      </button>
+                    ))}
+                    {editHashtags.map(h => (
+                      <button key={'eh-' + h} onClick={() => { setEditHashtags(p => p.filter(x => x !== h)); setEditSugHashtags(p => [...p, h]); }} className="text-sm bg-green-50 text-green-700 border border-green-200 rounded px-2 py-1">
+                        #{h} ×
+                      </button>
+                    ))}
+                    {editSugMentions.map(m => (
+                      <button key={'esm-' + m} onClick={() => { setEditSugMentions(p => p.filter(x => x !== m)); setEditMentions(p => [...p, m]); }} className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 opacity-60 hover:opacity-100">
+                        @{m} +
+                      </button>
+                    ))}
+                    {editSugHashtags.map(h => (
+                      <button key={'esh-' + h} onClick={() => { setEditSugHashtags(p => p.filter(x => x !== h)); setEditHashtags(p => [...p, h]); }} className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 opacity-60 hover:opacity-100">
+                        #{h} +
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex gap-2 justify-end">
+                  <Button size="sm" variant="outline" onClick={handleEditCancel}>
+                    キャンセル
+                  </Button>
+                  <Button size="sm" onClick={handleEditSave}>
+                    保存
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <p className="mt-2 text-base leading-relaxed whitespace-pre-wrap">{renderHighlighted(post.content)}</p>
+                {((post.mentions?.length ?? 0) > 0 || (post.hashtags?.length ?? 0) > 0 || (post.suggestedMentions?.length ?? 0) > 0 || (post.suggestedHashtags?.length ?? 0) > 0) && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {post.mentions?.map(mention => (
+                      <button 
+                        key={`m-${mention}`}
+                        onClick={(e) => { e.stopPropagation(); handlePersonNav(mention); }}
+                        className="text-sm bg-blue-50 text-blue-700 rounded px-2 py-1 hover:bg-blue-100"
+                        title="詳細を見る"
+                      >
+                        @{mention}
+                      </button>
+                    ))}
+                    {post.hashtags?.map(tag => (
+                      <button 
+                        key={`h-${tag}`}
+                        onClick={(e) => { e.stopPropagation(); router.push('/notes/' + tag); }}
+                        className="text-sm bg-green-50 text-green-700 rounded px-2 py-1 hover:bg-green-100"
+                        title="ノートを見る"
+                      >
+                        #{tag}
+                      </button>
+                    ))}
+                    {post.suggestedMentions?.filter(m => !(post.mentions || []).includes(m)).map(mention => (
+                      <button 
+                        key={`sug-m-${mention}`}
+                        onClick={(e) => { e.stopPropagation(); handleApproveTag('mention', mention); }}
+                        className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-pointer hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition-colors"
+                        title="クリックで採用"
+                      >
+                        @{mention}
+                      </button>
+                    ))}
+                    {post.suggestedHashtags?.filter(h => !(post.hashtags || []).includes(h)).map(tag => (
+                      <button 
+                        key={`sug-h-${tag}`}
+                        onClick={(e) => { e.stopPropagation(); handleApproveTag('hashtag', tag); }}
+                        className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-pointer hover:bg-green-50 hover:text-green-700 hover:border-green-200 transition-colors"
+                        title="クリックで採用"
+                      >
+                        #{tag}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -614,7 +781,7 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
         <div className="space-y-6 rounded-xl border bg-card p-4 sm:p-6">
           {post.aiReplies.map(reply => (
             <div key={reply.id} className="animate-float-up">
-              <ReplyThread reply={reply} onReply={handleReply} aiReplying={false} aiPreReplying={false} t={t} />
+              <ReplyThread reply={reply} onReply={handleReply} aiReplying={false} aiPreReplying={false} t={t} highlightedReplyId={highlightedReplyId} />
             </div>
           ))}
         </div>

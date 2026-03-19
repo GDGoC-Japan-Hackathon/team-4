@@ -2,6 +2,7 @@
   "nav": {
     "home": "タイムライン",
     "people": "人物",
+    "notifications": "通知",
     "settings": "設定"
   },
   "dashboard": {
@@ -18,8 +19,14 @@
   "settings": {
     "title": "設定",
     "subtitle": "アプリの設定とデータを管理します。",
+    "languageSettings": "言語設定",
+    "languageSettingsDesc": "アプリで使用する表示言語を選択します。",
     "aiSettings": "AI設定",
     "aiSettingsDesc": "アプリのAI機能を設定します。",
+    "aiPersonasTitle": "AIペルソナ",
+    "aiPersonasDesc": "AIが返信するペルソナを管理します。",
+    "aiPersonasManage": "AIペルソナを管理",
+    "backToSettings": "設定に戻る",
     "apiKeyLabel": "Gemini APIキー",
     "apiKeyPlaceholder": "AIza...",
     "apiKeySave": "保存",

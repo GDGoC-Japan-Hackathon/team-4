@@ -2,6 +2,7 @@
   "nav": {
     "home": "Home",
     "people": "People",
+    "notifications": "Notifications",
     "settings": "Settings"
   },
   "dashboard": {
@@ -18,8 +19,14 @@
   "settings": {
     "title": "Settings",
     "subtitle": "Manage app settings and data.",
+    "languageSettings": "Language Settings",
+    "languageSettingsDesc": "Choose the display language used in the app.",
     "aiSettings": "AI Settings",
     "aiSettingsDesc": "Configure AI features for the app.",
+    "aiPersonasTitle": "AI Personas",
+    "aiPersonasDesc": "Manage the AI personas that reply to your posts.",
+    "aiPersonasManage": "Manage AI Personas",
+    "backToSettings": "Back to Settings",
     "apiKeyLabel": "Gemini API Key",
     "apiKeyPlaceholder": "AIza...",
     "apiKeySave": "Save",
