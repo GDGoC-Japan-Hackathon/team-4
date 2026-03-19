@@ -3,7 +3,7 @@ type PersonNextTopicsCardProps = {
 };
 
 function openingLine(topic: string): string {
-  return `「${topic}」って最近どう？`;
+  return `${topic}について、最近どう？`;
 }
 
 export function PersonNextTopicsCard({ topics }: PersonNextTopicsCardProps) {
@@ -15,7 +15,7 @@ export function PersonNextTopicsCard({ topics }: PersonNextTopicsCardProps) {
           {topics.slice(0, 3).map((topic, index) => (
             <li key={`${topic}-${index}`} className="rounded-lg bg-muted/50 px-3 py-3">
               <p className="text-sm font-medium text-foreground">{topic}</p>
-              <p className="mt-1 text-xs text-muted-foreground">会話開始例: {openingLine(topic)}</p>
+              <p className="mt-1 text-xs text-muted-foreground">会話開始例（友人向け）: {openingLine(topic)}</p>
             </li>
           ))}
         </ul>

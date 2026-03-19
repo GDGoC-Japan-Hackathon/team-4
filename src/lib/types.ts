@@ -14,11 +14,26 @@ export type PersonMention = {
   isHidden?: boolean;
   analysisSummary?: string;
   analysisCharacteristics?: string;
+  // Internal prompts for AI follow-up generation (not shown directly to users).
   analysisNextTopics?: string[];
+  // User-facing topics for real-world conversation with this person.
+  analysisConversationTopics?: string[];
   analysisUpdatedAt?: string;
   analysisPostCount?: number;
   analysisLatestPostAt?: number;
   analysisVersion?: number;
+  personalityProfile?: {
+    traits?: string[];
+    summary?: string;
+  };
+  interestsProfile?: {
+    topics?: string[];
+    description?: string;
+  };
+  communicationStyle?: {
+    style?: string[];
+    preference?: string;
+  };
   createdAt: string;
   updatedAt: string;
 };

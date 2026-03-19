@@ -127,6 +127,49 @@ function flattenReplyContents(replies: AIReply[] = []): string[] {
   return collected;
 }
 
+function normalizeConversationTopic(topic: string, locale: string): string {
+  const cleaned = topic
+    .trim()
+    .replace(/^["'「『\s]+|["'」』\s]+$/g, '')
+    .replace(/[。.!]+$/g, '');
+
+  if (!cleaned) return '';
+
+  const isQuestionLike = /[？?]/.test(cleaned) || /(ですか|ますか|でしょうか)\s*$/.test(cleaned);
+  if (!isQuestionLike) return cleaned;
+
+  const base = cleaned
+    .replace(/[？?]+$/g, '')
+    .replace(/(ですか|ますか|でしょうか)\s*$/g, '')
+    .trim();
+
+  if (!base) return '';
+
+  if (locale === 'ja') {
+    const beforeWa = base.split('は')[0]?.trim();
+    const beforeDe = base.split('で')[0]?.trim();
+    if (beforeWa && beforeWa.length >= 2) return `${beforeWa}の話`;
+    if (beforeDe && beforeDe.length >= 2) return `${beforeDe}の話`;
+    return `${base}の話`;
+  }
+
+  return base;
+}
+
+function normalizeConversationTopics(topics: string[], locale: string): string[] {
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+
+  for (const topic of topics) {
+    const next = normalizeConversationTopic(topic, locale);
+    if (!next || seen.has(next)) continue;
+    seen.add(next);
+    normalized.push(next);
+  }
+
+  return normalized.slice(0, 3);
+}
+
 export async function saveApiKeyAction(key: string) {
   const cookieStore = await cookies();
   if (key) {
@@ -485,8 +528,8 @@ export async function generatePersonSummaryAction(person: PersonMention, posts: 
   }).join('\n---\n');
   
   const prompt = isEnglish
-    ? `Analyze the following post/reply excerpts related to ${person.name} and provide:\n1. A brief summary (2-3 sentences) of topics specifically about this person\n2. Key interests or characteristics of this person\n3. 3 suggested topics for the next conversation with this person\n\nIMPORTANT:\n- Use both post text and reply text as evidence.\n- Focus only on content related to ${person.name}.\n- Ignore unrelated diary context even if it appears in the same thread.\n- Consider post dates when interpreting events.\n\nPerson-related excerpts:\n${conversationText}\n\nReturn in JSON format: {"summary": "...", "characteristics": "...", "nextTopics": ["topic1", "topic2", "topic3"]}`
-    : `以下の${person.name}さんに関する投稿と返信の抜粋を分析して、以下を提供してください：\n1. この人に関する話題の簡潔なサマリー（2-3文）\n2. この人の主な関心事や特徴\n3. 次の会話で話すべき3つのおすすめトピック\n\n重要：\n- 投稿本文だけでなく返信内容も根拠として使ってください。\n- ${person.name}さんに関する内容のみを対象にしてください。\n- 同じスレッド内に無関係な文脈があっても無視してください。\n- 投稿日時を考慮して出来事の前後関係を解釈してください。\n\n会話抜粋：\n${conversationText}\n\nJSON形式で返してください: {"summary": "...", "characteristics": "...", "nextTopics": ["トピック1", "トピック2", "トピック3"]}`;
+    ? `Analyze the following post/reply excerpts related to ${person.name} and provide:\n1. A brief summary (2-3 sentences) of topics specifically about this person\n2. Key interests or characteristics of this person\n3. 3 internal AI follow-up question topics (for future AI replies only, not user-facing)\n4. 3 user-facing conversation topics that the user can ask or talk about directly with this person\n\nIMPORTANT:\n- Use both post text and reply text as evidence.\n- Focus only on content related to ${person.name}.\n- Ignore unrelated diary context even if it appears in the same thread.\n- Consider post dates when interpreting events.\n- aiQuestionTopics should be concise question intents suitable for AI follow-up.\n- conversationTopics must be TOPIC PHRASES (noun-like), not direct question sentences.\n- Do NOT output question-style lines ending with '?' or forms like "...ですか?".\n- Good examples for conversationTopics: "Lunch break routines", "Recent talks with Suzuki", "Weekend plans"\n\nPerson-related excerpts:\n${conversationText}\n\nReturn in JSON format: {"summary": "...", "characteristics": "...", "aiQuestionTopics": ["topic1", "topic2", "topic3"], "conversationTopics": ["topic1", "topic2", "topic3"]}`
+    : `以下の${person.name}さんに関する投稿と返信の抜粋を分析して、以下を提供してください：\n1. この人に関する話題の簡潔なサマリー（2-3文）\n2. この人の主な関心事や特徴\n3. AIが後日返信で使うための内部用質問トピックを3つ（ユーザーには直接表示しない）\n4. ユーザーが${person.name}さん本人と話すときに使える会話トピックを3つ\n\n重要：\n- 投稿本文だけでなく返信内容も根拠として使ってください。\n- ${person.name}さんに関する内容のみを対象にしてください。\n- 同じスレッド内に無関係な文脈があっても無視してください。\n- 投稿日時を考慮して出来事の前後関係を解釈してください。\n- aiQuestionTopicsはAI内部用の質問意図として簡潔に作成してください。\n- conversationTopicsは、ユーザーが相手と話すための「話題名（名詞句）」で返してください。\n- 「〜ですか？」「〜でしょうか？」などの疑問文は出力しないでください。\n- 良い例: 「昼休みの過ごし方」「鈴木さんとの最近の会話」「最近ハマっている食べ物」\n\n会話抜粋：\n${conversationText}\n\nJSON形式で返してください: {"summary": "...", "characteristics": "...", "aiQuestionTopics": ["トピック1", "トピック2", "トピック3"], "conversationTopics": ["トピック1", "トピック2", "トピック3"]}`;
 
   try {
     const response = await callGemini(apiKey, {
@@ -498,17 +541,31 @@ export async function generatePersonSummaryAction(person: PersonMention, posts: 
           properties: {
             summary: { type: Type.STRING },
             characteristics: { type: Type.STRING },
-            nextTopics: {
+            aiQuestionTopics: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+            },
+            conversationTopics: {
               type: Type.ARRAY,
               items: { type: Type.STRING },
             },
           },
-          required: ['summary', 'characteristics', 'nextTopics'],
+          required: ['summary', 'characteristics', 'aiQuestionTopics', 'conversationTopics'],
         },
       },
     });
     const text = response.text?.trim() ?? '{}';
-    return JSON.parse(text);
+    const parsed = JSON.parse(text);
+    const aiQuestionTopics = Array.isArray(parsed.aiQuestionTopics) ? parsed.aiQuestionTopics : [];
+    const rawConversationTopics = Array.isArray(parsed.conversationTopics) ? parsed.conversationTopics : [];
+    const fallbackConversationTopics = rawConversationTopics.length > 0 ? rawConversationTopics : aiQuestionTopics;
+    const conversationTopics = normalizeConversationTopics(fallbackConversationTopics, locale);
+
+    return {
+      ...parsed,
+      aiQuestionTopics,
+      conversationTopics,
+    };
   } catch (e: any) {
     console.error('Error generating person summary:', e);
     return { error: e.message };

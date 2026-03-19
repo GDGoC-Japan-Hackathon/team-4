@@ -144,35 +144,39 @@ export default function NotesPage() {
             投稿や返信で@メンションを使用すると、ここに表示されます
           </div>
         ) : (
-          <div className="grid gap-3">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {sortedPersonMentions.map((person) => {
               const latestPost = [...person.posts].sort((a, b) => {
                 return getPostTimestamp(b.timestamp, b.createdAt) - getPostTimestamp(a.timestamp, a.createdAt);
               })[0];
+              const latestTimestamp = latestPost ? getPostTimestamp(latestPost.timestamp, latestPost.createdAt) : 0;
+              const characteristics = (person.analysisCharacteristics || '')
+                .split(/[。.!?]/)[0]
+                .trim() || '特徴未分析';
 
               return (
                 <button
                   key={person.id}
                   onClick={() => handlePersonClick(person.id)}
-                  className="w-full rounded-xl border bg-card p-4 text-left transition-colors hover:bg-accent"
+                  className="w-full rounded-lg border bg-card p-3 text-left transition-colors hover:bg-accent"
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <Avatar className="h-10 w-10 shrink-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2 min-w-0">
+                      <Avatar className="h-8 w-8 shrink-0">
                         <AvatarFallback className="bg-primary text-primary-foreground">
                           {person.name.charAt(0)}
                         </AvatarFallback>
                       </Avatar>
-                      <div className="min-w-0">
-                        <p className="font-medium truncate">{person.name}</p>
-                        <p className="text-xs text-muted-foreground">{person.posts.length} 件の投稿</p>
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-sm font-medium truncate">{person.name}</p>
+                        <p className="text-xs text-muted-foreground line-clamp-1">特徴: {characteristics}</p>
+                        <p className="text-xs text-muted-foreground">
+                          最後に話した: {latestTimestamp ? formatTime(latestTimestamp) : '記録なし'}
+                        </p>
                       </div>
                     </div>
                     <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
                   </div>
-                  <p className="mt-3 text-sm text-muted-foreground line-clamp-2">
-                    {person.analysisSummary || (latestPost ? latestPost.content : 'まだ投稿がありません')}
-                  </p>
                 </button>
               );
             })}
