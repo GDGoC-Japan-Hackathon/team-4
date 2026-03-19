@@ -421,22 +421,32 @@ function PostCard({
                     </button>
                   ))}
                   {post.suggestedMentions?.filter(m => !(post.mentions || []).includes(m)).map(mention => (
-                    <span 
+                    <button 
                       key={`sug-m-${mention}`}
-                      className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-default"
-                      title="未採用のタグ（編集で採用できます）"
+                      onClick={() => {
+                        setIsEditing(true);
+                        setEditSugMentions(p => p.filter(x => x !== mention));
+                        setEditMentions(p => [...p, mention]);
+                      }}
+                      className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-pointer hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition-colors"
+                      title="クリックで採用"
                     >
                       @{mention}
-                    </span>
+                    </button>
                   ))}
                   {post.suggestedHashtags?.filter(h => !(post.hashtags || []).includes(h)).map(tag => (
-                    <span 
+                    <button 
                       key={`sug-h-${tag}`}
-                      className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-default"
-                      title="未採用のタグ（編集で採用できます）"
+                      onClick={() => {
+                        setIsEditing(true);
+                        setEditSugHashtags(p => p.filter(x => x !== tag));
+                        setEditHashtags(p => [...p, tag]);
+                      }}
+                      className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-pointer hover:bg-green-50 hover:text-green-700 hover:border-green-200 transition-colors"
+                      title="クリックで採用"
                     >
                       #{tag}
-                    </span>
+                    </button>
                   ))}
                 </div>
               )}
@@ -813,6 +823,67 @@ export default function DiaryFeed() {
       setPendingMentions(mentions);
       setCurrentMentionIndex(0);
       setPendingPostId(newPost.id);
+      
+      // Trigger automatic profile update for mentioned people (non-blocking)
+      setTimeout(async () => {
+        try {
+          const stored = localStorage.getItem('personMentions');
+          if (stored) {
+            const people = JSON.parse(stored) as PersonMention[];
+            const allPosts = localStorage.getItem('diaryPosts') ? JSON.parse(localStorage.getItem('diaryPosts')!) as DiaryPost[] : [];
+            
+            for (const mention of mentions) {
+              const person = people.find(p => p.name === mention || (p.aliases && p.aliases.includes(mention)));
+              if (person) {
+                const relatedPosts = allPosts.filter(post =>
+                  (post.mentions && post.mentions.some(m => m === person.name || (person.aliases && person.aliases.includes(m)))) ||
+                  post.content.includes(person.name) ||
+                  (person.aliases && person.aliases.some(alias => post.content.includes(alias)))
+                );
+                
+                if (relatedPosts.length > 0) {
+                  // Dynamically import the action function
+                  const { generatePersonSummaryAction } = await import('@/app/actions');
+                  const result = await generatePersonSummaryAction(person, relatedPosts, locale);
+                  
+                  if (result && !result.error) {
+                    // Update person with new profile data
+                    const updated = people.map(p =>
+                      p.id === person.id ? {
+                        ...p,
+                        analysisSummary: result.summary,
+                        analysisCharacteristics: result.characteristics,
+                        analysisNextTopics: result.nextTopics,
+                        analysisUpdatedAt: new Date().toISOString(),
+                        analysisPostCount: relatedPosts.length,
+                        analysisLatestPostAt: Math.max(...relatedPosts.map(post => post.timestamp || 0)),
+                        analysisVersion: 4,
+                        // Update auto-extracted profile
+                        personalityProfile: {
+                          traits: result.personalityTraits || [],
+                          summary: p.personalityProfile?.summary,
+                        },
+                        interestsProfile: {
+                          topics: result.interestsTopics || [],
+                          description: p.interestsProfile?.description,
+                        },
+                        communicationStyle: {
+                          style: result.communicationStyle || [],
+                          preference: p.communicationStyle?.preference,
+                        },
+                      } : p
+                    );
+                    localStorage.setItem('personMentions', JSON.stringify(updated));
+                    window.dispatchEvent(new Event('personMentionsUpdated'));
+                  }
+                }
+              }
+            }
+          }
+        } catch (err) {
+          console.error('Failed to auto-update person profiles:', err);
+        }
+      }, 1000);
     }
 
     try {

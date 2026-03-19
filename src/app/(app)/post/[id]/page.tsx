@@ -557,22 +557,24 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
                   </button>
                 ))}
                 {post.suggestedMentions?.filter(m => !(post.mentions || []).includes(m)).map(mention => (
-                  <span 
+                  <button 
                     key={`sug-m-${mention}`}
-                    className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-default"
-                    title="未採用のタグ"
+                    onClick={(e) => { e.stopPropagation(); handleApproveTag('mention', mention); }}
+                    className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-pointer hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition-colors"
+                    title="クリックで採用"
                   >
                     @{mention}
-                  </span>
+                  </button>
                 ))}
                 {post.suggestedHashtags?.filter(h => !(post.hashtags || []).includes(h)).map(tag => (
-                  <span 
+                  <button 
                     key={`sug-h-${tag}`}
-                    className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-default"
-                    title="未採用のタグ"
+                    onClick={(e) => { e.stopPropagation(); handleApproveTag('hashtag', tag); }}
+                    className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-pointer hover:bg-green-50 hover:text-green-700 hover:border-green-200 transition-colors"
+                    title="クリックで採用"
                   >
                     #{tag}
-                  </span>
+                  </button>
                 ))}
               </div>
             )}

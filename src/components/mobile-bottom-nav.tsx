@@ -2,19 +2,20 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Users, Settings } from 'lucide-react';
+import { Home, Settings, BookMarked } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 
 const navItems = [
   { href: '/dashboard', icon: Home, key: 'home' as const },
-  { href: '/people', icon: Users, key: 'people' as const },
+  { href: '/notes', icon: BookMarked, key: 'notes' as const },
   { href: '/settings', icon: Settings, key: 'settings' as const },
 ];
 
 export default function MobileBottomNav() {
   const pathname = usePathname();
   const t = useTranslations('nav');
+  const tNotes = useTranslations('notes');
 
   return (
     <nav
@@ -37,7 +38,7 @@ export default function MobileBottomNav() {
                 aria-current={isActive ? 'page' : undefined}
               >
                 <Icon className="h-5 w-5" />
-                <span>{t(item.key)}</span>
+                <span>{item.key === 'notes' ? tNotes('title') : t(item.key)}</span>
               </Link>
             </li>
           );

@@ -7,6 +7,7 @@ import ApiKeyForm from '@/components/api-key-form';
 import UserNameForm from '@/components/user-name-form';
 import ResetDataForm from '@/components/reset-data-form';
 import HiddenPeopleManager from '@/components/hidden-people-manager';
+import AIPersonasManager from '@/components/ai-personas-manager';
 
 export default async function SettingsPage() {
   const t = await getTranslations('settings');
@@ -43,6 +44,18 @@ export default async function SettingsPage() {
           </CardHeader>
           <CardContent>
             <ApiKeyForm hasKey={hasKey} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Bot /> AI Personas
+            </CardTitle>
+            <CardDescription>AIが返信するペルソナの編集</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <AIPersonasManager showHeader={false} />
           </CardContent>
         </Card>
 
