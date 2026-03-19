@@ -2,11 +2,12 @@
 import { useAiTasks } from '@/hooks/use-ai-tasks';
 import { addAiTask, removeAiTask } from '@/lib/aiTasks';
 import { saveStoredPosts, POSTS_UPDATED_EVENT } from '@/lib/postsStore';
+import { addNotification } from '@/lib/notifications';
 
 
 import { useState, useEffect } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { use } from 'react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -68,7 +69,7 @@ function renderHighlighted(text: string) {
   });
 }
 
-function ReplyThread({ reply, onReply, aiReplying, aiPreReplying, t }: any) {
+function ReplyThread({ reply, onReply, aiReplying, aiPreReplying, t, highlightedReplyId }: any) {
   const [showReplies, setShowReplies] = useState(true);
   const [replyText, setReplyText] = useState('');
   const [isReplying, setIsReplying] = useState(false);
@@ -84,7 +85,10 @@ function ReplyThread({ reply, onReply, aiReplying, aiPreReplying, t }: any) {
   const hasReplies = reply.replies && reply.replies.length > 0;
 
   return (
-    <div className="space-y-3">
+    <div
+      id={`reply-${reply.id}`}
+      className={`space-y-3 rounded-md transition-colors ${highlightedReplyId === reply.id ? 'bg-amber-50' : ''}`}
+    >
       <div className="flex gap-3">
         {reply.isUser ? (
           <Avatar className="h-8 w-8 shrink-0">
@@ -129,7 +133,7 @@ function ReplyThread({ reply, onReply, aiReplying, aiPreReplying, t }: any) {
             <div className="space-y-3">
               {reply.replies!.map((nestedReply: AIReply) => (
                 <div key={nestedReply.id} className="animate-float-up">
-                  <ReplyThread reply={nestedReply} onReply={onReply} aiReplying={aiReplying} aiPreReplying={aiPreReplying} t={t} />
+                  <ReplyThread reply={nestedReply} onReply={onReply} aiReplying={aiReplying} aiPreReplying={aiPreReplying} t={t} highlightedReplyId={highlightedReplyId} />
                 </div>
               ))}
             </div>
@@ -151,9 +155,11 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
   const t = useTranslations('feed');
   const locale = useLocale();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [post, setPost] = useState<DiaryPost | null>(null);
   const [replyText, setReplyText] = useState('');
   const [isReplying, setIsReplying] = useState(false);
+  const [highlightedReplyId, setHighlightedReplyId] = useState<string | null>(null);
   
   
   const [pendingMentions, setPendingMentions] = useState<string[]>([]);
@@ -170,6 +176,27 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
       setPost(found || null);
     }
   }, [id]);
+
+  useEffect(() => {
+    const replyId = searchParams.get('replyId');
+    if (!replyId || !post) return;
+
+    setHighlightedReplyId(replyId);
+    const raf = window.requestAnimationFrame(() => {
+      const target = document.getElementById(`reply-${replyId}`);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+    const timer = window.setTimeout(() => {
+      setHighlightedReplyId(null);
+    }, 3500);
+
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [searchParams, post]);
 
   useEffect(() => {
     console.log('Mention effect triggered:', { pendingMentions, currentMentionIndex });
@@ -376,6 +403,13 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
             })();
             const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: t('justNow'), timestamp: Date.now(), persona: personaInfo };
             setPost(prev => prev ? { ...prev, aiReplies: findAndUpdateReply(prev.aiReplies, replyId, aiReply) } : null);
+            addNotification({
+              type: 'ai-reply',
+              postId: post.id,
+              replyId: aiReply.id,
+              personaName: aiReply.persona?.name,
+              message: aiReply.content,
+            });
             if (i === respondingPersonas.length - 1) {
               removeAiTask(replyId, 'replying');
             }
@@ -474,6 +508,13 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
               if (reply.content) {
                 const aiReply: AIReply = { id: generateId(), content: reply.content, createdAt: t('justNow'), timestamp: Date.now(), persona: personaInfo };
                 setPost(prev => prev ? { ...prev, aiReplies: [...prev.aiReplies, aiReply] } : null);
+                addNotification({
+                  type: 'ai-reply',
+                  postId: post.id,
+                  replyId: aiReply.id,
+                  personaName: aiReply.persona?.name,
+                  message: aiReply.content,
+                });
               }
               replyIndex++;
             }
@@ -614,7 +655,7 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
         <div className="space-y-6 rounded-xl border bg-card p-4 sm:p-6">
           {post.aiReplies.map(reply => (
             <div key={reply.id} className="animate-float-up">
-              <ReplyThread reply={reply} onReply={handleReply} aiReplying={false} aiPreReplying={false} t={t} />
+              <ReplyThread reply={reply} onReply={handleReply} aiReplying={false} aiPreReplying={false} t={t} highlightedReplyId={highlightedReplyId} />
             </div>
           ))}
         </div>

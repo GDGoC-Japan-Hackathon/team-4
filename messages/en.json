@@ -2,6 +2,7 @@
   "nav": {
     "home": "Home",
     "people": "People",
+    "notifications": "Notifications",
     "settings": "Settings"
   },
   "dashboard": {

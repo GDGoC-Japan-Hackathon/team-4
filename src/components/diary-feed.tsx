@@ -19,6 +19,7 @@ import { ChevronDown, ChevronUp, Send, Loader2, Flower, Compass, ChefHat, Cat, F
 import { generateDiaryReplyAction, generateInitialPostsAction, generateInitialDummyRepliesAction, analyzeDiaryTermsAction } from '@/app/actions';
 import { savePersonaMemory } from '@/lib/persona-memory';
 import { extractPersonMentions, getExistingPeople, findPersonByName, addPersonMention } from '@/lib/personMentions';
+import { addNotification } from '@/lib/notifications';
 import RichTextarea from '@/components/rich-textarea';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { DiaryPost, AIReply } from '@/lib/types';
@@ -922,6 +923,15 @@ export default function DiaryFeed() {
         }
         
         updateAndSavePosts(prev => prev.map(p => p.id === newPost.id ? { ...p, aiReplies: newAiReplies } : p));
+        newAiReplies.forEach(reply => {
+          addNotification({
+            type: 'ai-reply',
+            postId: newPost.id,
+            replyId: reply.id,
+            personaName: reply.persona?.name,
+            message: reply.content,
+          });
+        });
         console.log('Post updated with replies:', newAiReplies);
       } else if (result.error) {
         console.error('API Error:', result.error);
@@ -1082,6 +1092,15 @@ export default function DiaryFeed() {
                       ...post,
                       aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
                     })));
+                    if (targetPostId) {
+                      addNotification({
+                        type: 'ai-reply',
+                        postId: targetPostId,
+                        replyId: aiReply.id,
+                        personaName: aiReply.persona?.name,
+                        message: aiReply.content,
+                      });
+                    }
                     replyIndex++;
                   }
                   setAiPreReplyingId(null);
@@ -1106,6 +1125,15 @@ export default function DiaryFeed() {
               ...post,
               aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
             })));
+            if (targetPostId) {
+              addNotification({
+                type: 'ai-reply',
+                postId: targetPostId,
+                replyId: aiReply.id,
+                personaName: aiReply.persona?.name,
+                message: aiReply.content,
+              });
+            }
             removeAiTask(replyId, 'replying');
           } else {
             // JSON形式だが想定外の形式
@@ -1114,6 +1142,15 @@ export default function DiaryFeed() {
               ...post,
               aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
             })));
+            if (targetPostId) {
+              addNotification({
+                type: 'ai-reply',
+                postId: targetPostId,
+                replyId: aiReply.id,
+                personaName: aiReply.persona?.name,
+                message: aiReply.content,
+              });
+            }
             removeAiTask(replyId, 'replying');
           }
         } catch {
@@ -1123,6 +1160,15 @@ export default function DiaryFeed() {
             ...post,
             aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
           })));
+          if (targetPostId) {
+            addNotification({
+              type: 'ai-reply',
+              postId: targetPostId,
+              replyId: aiReply.id,
+              personaName: aiReply.persona?.name,
+              message: aiReply.content,
+            });
+          }
           removeAiTask(replyId, 'replying');
         }
       } else if (result.error) {
