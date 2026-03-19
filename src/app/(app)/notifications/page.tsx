@@ -8,7 +8,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import {
   clearNotifications,
   getNotifications,
-  getUnreadNotificationCount,
   markAllNotificationsAsRead,
   markNotificationAsRead,
   NOTIFICATIONS_UPDATED_EVENT,
@@ -46,8 +45,15 @@ export default function NotificationsPage() {
 
   const handleOpenNotification = (notification: AppNotification) => {
     markNotificationAsRead(notification.id);
-    const query = notification.replyId ? `?replyId=${encodeURIComponent(notification.replyId)}` : '';
-    router.push(`/post/${notification.postId}${query}`);
+    if (notification.type === 'conversation-suggestion' && notification.personId) {
+      router.push(`/people/${notification.personId}`);
+      return;
+    }
+
+    if (notification.type === 'ai-reply' && notification.postId) {
+      const query = notification.replyId ? `?replyId=${encodeURIComponent(notification.replyId)}` : '';
+      router.push(`/post/${notification.postId}${query}`);
+    }
   };
 
   return (
@@ -55,7 +61,7 @@ export default function NotificationsPage() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">通知</h1>
-          <p className="mt-1 text-sm text-muted-foreground">AIからの返信通知を確認できます</p>
+          <p className="mt-1 text-sm text-muted-foreground">AI分析による会話提案を確認できます</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={markAllNotificationsAsRead} disabled={unreadCount === 0}>
@@ -97,7 +103,11 @@ export default function NotificationsPage() {
                     <span className="shrink-0 text-xs text-muted-foreground">{formatRelativeTime(notification.timestamp)}</span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {notification.personaName ? `${notification.personaName} が返信しました` : 'AIが返信しました'}
+                    {notification.type === 'conversation-suggestion'
+                      ? `${notification.personName || 'この友人'}との会話提案`
+                      : notification.personaName
+                        ? `${notification.personaName} が返信しました`
+                        : 'AIが返信しました'}
                   </p>
                 </button>
               ))}

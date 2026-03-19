@@ -68,7 +68,7 @@ interface ReflectionData {
   insight: string;
 }
 
-const CURRENT_ANALYSIS_VERSION = 3;
+const CURRENT_ANALYSIS_VERSION = 6;
 
 function deriveReflectionData(posts: DiaryPost[]): ReflectionData | null {
   if (posts.length === 0) return null;
@@ -144,13 +144,16 @@ export default function PersonDetailPage({ params }: { params: Promise<{ id: str
         const stored = localStorage.getItem('personMentions');
         if (stored) {
           const people = JSON.parse(stored) as PersonMention[];
+          const aiQuestionTopics = Array.isArray(result.aiQuestionTopics) ? result.aiQuestionTopics : [];
+          const conversationTopics = Array.isArray(result.conversationTopics) ? result.conversationTopics : [];
           const updated = people.map((p) =>
             p.id === person!.id
               ? {
                   ...p,
                   analysisSummary: result.summary,
                   analysisCharacteristics: result.characteristics,
-                  analysisNextTopics: result.nextTopics,
+                  analysisNextTopics: aiQuestionTopics,
+                  analysisConversationTopics: conversationTopics,
                   analysisUpdatedAt: new Date().toISOString(),
                   analysisPostCount: items.length,
                   analysisLatestPostAt: latestPostAt,
@@ -182,7 +185,7 @@ export default function PersonDetailPage({ params }: { params: Promise<{ id: str
       setSummary({
         summary: person.analysisSummary,
         characteristics: person.analysisCharacteristics || '',
-        nextTopics: person.analysisNextTopics || [],
+        conversationTopics: person.analysisConversationTopics || [],
       });
     }
 
@@ -315,7 +318,7 @@ export default function PersonDetailPage({ params }: { params: Promise<{ id: str
             {hasSummary ? (
               <>
                 <PersonInsightSummaryCard summary={summary.summary} isRefreshing={isLoadingSummary} />
-                <PersonNextTopicsCard topics={Array.isArray(summary.nextTopics) ? summary.nextTopics : []} />
+                <PersonNextTopicsCard topics={Array.isArray(summary.conversationTopics) ? summary.conversationTopics : []} />
                 <PersonInsightTraitsCard characteristics={summary.characteristics || ''} />
               </>
             ) : isLoadingSummary ? (

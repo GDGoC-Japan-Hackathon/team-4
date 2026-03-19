@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { AlertCircle, RotateCcw } from 'lucide-react';
+import { clearNotifications } from '@/lib/notifications';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,6 +41,8 @@ export default function ResetDataForm() {
       localStorage.removeItem('userIcon');
       localStorage.removeItem('persona_memories');
       localStorage.removeItem('personMentions');
+      localStorage.removeItem('appNotifications');
+      clearNotifications();
       
       // Reset AI personas to default
       localStorage.setItem('aiPersonas', JSON.stringify(DEFAULT_PERSONAS));

@@ -1,20 +1,61 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import Link from 'next/link';
-import { Bot, FileDown, FileUp, Globe, Lock, User, Users } from 'lucide-react';
-import { getLocale, getTranslations } from 'next-intl/server';
-import { getApiKeyStatusAction } from '@/app/actions';
-import ApiKeyForm from '@/components/api-key-form';
-import UserNameForm from '@/components/user-name-form';
-import ResetDataForm from '@/components/reset-data-form';
-import HiddenPeopleManager from '@/components/hidden-people-manager';
-import LocaleSwitcher from '@/components/locale-switcher';
-import type { Locale } from '@/lib/locales';
+import { Bot, ChevronRight, FileDown, Globe, Lock, RotateCcw, User, Users } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
 
 export default async function SettingsPage() {
   const t = await getTranslations('settings');
-  const hasKey = await getApiKeyStatusAction();
-  const locale = (await getLocale()) as Locale;
+
+  const sections = [
+    {
+      href: '/settings/profile',
+      icon: User,
+      title: 'ユーザー設定',
+      description: '名前や表示情報を設定します',
+    },
+    {
+      href: '/settings/ai',
+      icon: Bot,
+      title: t('aiSettings'),
+      description: t('aiSettingsDesc'),
+    },
+    {
+      href: '/settings/ai-personas',
+      icon: Bot,
+      title: 'AI Personas',
+      description: t('aiPersonasDesc'),
+    },
+    {
+      href: '/settings/language',
+      icon: Globe,
+      title: t('languageSettings'),
+      description: t('languageSettingsDesc'),
+    },
+    {
+      href: '/settings/data',
+      icon: FileDown,
+      title: t('dataManagement'),
+      description: t('dataManagementDesc'),
+    },
+    {
+      href: '/settings/hidden-people',
+      icon: Users,
+      title: '非表示にした人物',
+      description: '間違えて追加した人物の再表示や削除を行います',
+    },
+    {
+      href: '/settings/reset',
+      icon: RotateCcw,
+      title: 'Reset Data',
+      description: 'すべてのデータを初期化して最初からやり直します',
+    },
+    {
+      href: '/settings/privacy',
+      icon: Lock,
+      title: t('privacy'),
+      description: t('privacyDesc'),
+    },
+  ];
 
   return (
     <div className="mx-auto w-full max-w-3xl">
@@ -25,110 +66,23 @@ export default async function SettingsPage() {
         <p className="mt-2 text-sm text-muted-foreground">{t('subtitle')}</p>
       </div>
 
-      <div className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <User /> User Settings
-            </CardTitle>
-            <CardDescription>Set your name for AI recognition</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <UserNameForm />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Bot /> {t('aiSettings')}
-            </CardTitle>
-            <CardDescription>{t('aiSettingsDesc')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ApiKeyForm hasKey={hasKey} />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Bot /> AI Personas
-            </CardTitle>
-            <CardDescription>{t('aiPersonasDesc')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild variant="outline">
-              <Link href="/settings/ai-personas">{t('aiPersonasManage')}</Link>
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Globe /> {t('languageSettings')}
-            </CardTitle>
-            <CardDescription>{t('languageSettingsDesc')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <LocaleSwitcher currentLocale={locale} />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <FileDown /> {t('dataManagement')}
-            </CardTitle>
-            <CardDescription>{t('dataManagementDesc')}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3 sm:flex-row">
-            <Button variant="outline" disabled>
-              <FileDown className="mr-2 h-4 w-4" /> {t('exportData')}
-            </Button>
-            <Button variant="outline" disabled>
-              <FileUp className="mr-2 h-4 w-4" /> {t('importData')}
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Reset Data</CardTitle>
-            <CardDescription>Start fresh by clearing all data</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="mb-4 text-sm text-muted-foreground">
-              If you encounter errors or want to start over, you can reset all data including diary posts, notes, and settings.
-            </p>
-            <ResetDataForm />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users /> 非表示にした人物
-            </CardTitle>
-            <CardDescription>間違えて追加した人物の再表示や削除を行います</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <HiddenPeopleManager />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Lock /> {t('privacy')}
-            </CardTitle>
-            <CardDescription>{t('privacyDesc')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">{t('privacyText')}</p>
-          </CardContent>
-        </Card>
+      <div className="grid gap-3">
+        {sections.map((section) => (
+          <Link key={section.href} href={section.href} className="block">
+            <Card className="transition-colors hover:bg-accent/40">
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between gap-3 text-base">
+                  <span className="flex items-center gap-2">
+                    <section.icon className="h-4 w-4" />
+                    {section.title}
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                </CardTitle>
+                <CardDescription>{section.description}</CardDescription>
+              </CardHeader>
+            </Card>
+          </Link>
+        ))}
       </div>
     </div>
   );

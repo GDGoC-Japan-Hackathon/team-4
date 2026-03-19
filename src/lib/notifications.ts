@@ -1,9 +1,12 @@
 export type AppNotification = {
   id: string;
-  type: 'ai-reply';
-  postId: string;
+  type: 'ai-reply' | 'conversation-suggestion';
+  postId?: string;
   replyId?: string;
   personaName?: string;
+  personId?: string;
+  personName?: string;
+  suggestion?: string;
   message: string;
   createdAt: string;
   timestamp: number;

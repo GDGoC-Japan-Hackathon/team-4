@@ -2,7 +2,6 @@
 import { useAiTasks } from '@/hooks/use-ai-tasks';
 import { addAiTask, removeAiTask } from '@/lib/aiTasks';
 import { saveStoredPosts, POSTS_UPDATED_EVENT } from '@/lib/postsStore';
-import { addNotification } from '@/lib/notifications';
 
 
 import { useState, useEffect } from 'react';
@@ -461,13 +460,6 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
             })();
             const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: t('justNow'), timestamp: Date.now(), persona: personaInfo };
             setPost(prev => prev ? { ...prev, aiReplies: findAndUpdateReply(prev.aiReplies, replyId, aiReply) } : null);
-            addNotification({
-              type: 'ai-reply',
-              postId: post.id,
-              replyId: aiReply.id,
-              personaName: aiReply.persona?.name,
-              message: aiReply.content,
-            });
             if (i === respondingPersonas.length - 1) {
               removeAiTask(replyId, 'replying');
             }
@@ -566,13 +558,6 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
               if (reply.content) {
                 const aiReply: AIReply = { id: generateId(), content: reply.content, createdAt: t('justNow'), timestamp: Date.now(), persona: personaInfo };
                 setPost(prev => prev ? { ...prev, aiReplies: [...prev.aiReplies, aiReply] } : null);
-                addNotification({
-                  type: 'ai-reply',
-                  postId: post.id,
-                  replyId: aiReply.id,
-                  personaName: aiReply.persona?.name,
-                  message: aiReply.content,
-                });
               }
               replyIndex++;
             }

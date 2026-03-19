@@ -16,14 +16,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ChevronDown, ChevronUp, Send, Loader2, Flower, Compass, ChefHat, Cat, Film, Smile, Leaf, Activity, Star, Coffee, MoreVertical, Trash2, Edit2, Tags } from 'lucide-react';
-import { generateDiaryReplyAction, generateInitialPostsAction, generateInitialDummyRepliesAction, analyzeDiaryTermsAction } from '@/app/actions';
+import { generateDiaryReplyAction, analyzeDiaryTermsAction, getApiKeyStatusAction } from '@/app/actions';
 import { savePersonaMemory } from '@/lib/persona-memory';
 import { extractPersonMentions, getExistingPeople, findPersonByName, addPersonMention } from '@/lib/personMentions';
 import { addNotification } from '@/lib/notifications';
 import RichTextarea from '@/components/rich-textarea';
 import { AiReplyLoading } from '@/components/ai-reply-loading';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import type { DiaryPost, AIReply } from '@/lib/types';
+import type { DiaryPost, AIReply, PersonMention } from '@/lib/types';
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -269,6 +269,15 @@ function PostCard({
   const [editHashtags, setEditHashtags] = useState<string[]>(post.hashtags || []);
   const [editSugMentions, setEditSugMentions] = useState<string[]>((post.suggestedMentions || []).filter(m => !(post.mentions || []).includes(m)));
   const [editSugHashtags, setEditSugHashtags] = useState<string[]>((post.suggestedHashtags || []).filter(h => !(post.hashtags || []).includes(h)));
+
+  useEffect(() => {
+    if (isEditing) return;
+    setEditText(post.content);
+    setEditMentions(post.mentions || []);
+    setEditHashtags(post.hashtags || []);
+    setEditSugMentions((post.suggestedMentions || []).filter(m => !(post.mentions || []).includes(m)));
+    setEditSugHashtags((post.suggestedHashtags || []).filter(h => !(post.hashtags || []).includes(h)));
+  }, [post, isEditing]);
 
   const handleReply = async () => {
     if (!replyText.trim()) return;
@@ -519,10 +528,21 @@ function PostCard({
 
 export default function DiaryFeed() {
   const { hasTask } = useAiTasks();
+
+  const mergeUnique = (...lists: Array<string[] | undefined>) => {
+    const set = new Set<string>();
+    lists.forEach((list) => {
+      (list || []).forEach((item) => {
+        if (item) set.add(item);
+      });
+    });
+    return Array.from(set);
+  };
   
   const updateAndSavePosts = (updater: (prev: DiaryPost[]) => DiaryPost[]) => {
     const current = getStoredPosts();
     const next = updater(current);
+    setPosts(next);
     saveStoredPosts(next);
   };
 
@@ -552,6 +572,22 @@ export default function DiaryFeed() {
   const [existingPeople, setExistingPeople] = useState<any[]>([]);
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
   const [pendingPostId, setPendingPostId] = useState<string | null>(null);
+  const [hasApiKey, setHasApiKey] = useState(true);
+
+  useEffect(() => {
+    const checkApiKeyStatus = async () => {
+      try {
+        const status = await getApiKeyStatusAction();
+        setHasApiKey(status);
+      } catch (error) {
+        console.error('Failed to check API key status:', error);
+      }
+    };
+
+    checkApiKeyStatus();
+    window.addEventListener('focus', checkApiKeyStatus);
+    return () => window.removeEventListener('focus', checkApiKeyStatus);
+  }, []);
 
   const syncPersonMentionsWithPosts = (latestPosts: DiaryPost[]) => {
     try {
@@ -638,19 +674,8 @@ export default function DiaryFeed() {
           return;
         }
 
-        const { posts: initialData } = await generateInitialPostsAction(locale);
-        const initialPosts: DiaryPost[] = initialData.map((item: any) => ({
-          id: generateId(),
-          content: item.content,
-          createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
-          mentions: parseMentions(item.content),
-          hashtags: parseHashtags(item.content),
-          aiReplies: [],
-          isAiPost: true,
-          persona: item.persona,
-        }));
-        
-        setPosts(initialPosts);
+        // 初回起動時はAI投稿を生成せず、空のタイムラインで開始する。
+        setPosts([]);
         setInitialized(true);
       } catch (error) {
         console.error('Failed to initialize posts:', error);
@@ -794,12 +819,14 @@ export default function DiaryFeed() {
             // 元々のタグと統合
             const newMentions = p.mentions;
             const newHashtags = p.hashtags;
+            const mergedSuggestedMentions = mergeUnique(p.suggestedMentions, analysis.mentions).filter((m: string) => !newMentions.includes(m));
+            const mergedSuggestedHashtags = mergeUnique(p.suggestedHashtags, analysis.hashtags).filter((h: string) => !newHashtags.includes(h));
             return {
               ...p,
               mentions: newMentions,
               hashtags: newHashtags,
-              suggestedMentions: (analysis.mentions || []).filter((m: string) => !newMentions.includes(m)),
-              suggestedHashtags: (analysis.hashtags || []).filter((h: string) => !newHashtags.includes(h))
+              suggestedMentions: mergedSuggestedMentions,
+              suggestedHashtags: mergedSuggestedHashtags
             };
           }
           return p;
@@ -842,7 +869,7 @@ export default function DiaryFeed() {
                 const relatedPosts = allPosts.filter(post =>
                   (post.mentions && post.mentions.some(m => m === person.name || (person.aliases && person.aliases.includes(m)))) ||
                   post.content.includes(person.name) ||
-                  (person.aliases && person.aliases.some(alias => post.content.includes(alias)))
+                  (person.aliases && person.aliases.some((alias: string) => post.content.includes(alias)))
                 );
                 
                 if (relatedPosts.length > 0) {
@@ -851,17 +878,20 @@ export default function DiaryFeed() {
                   const result = await generatePersonSummaryAction(person, relatedPosts, locale);
                   
                   if (result && !result.error) {
+                    const aiQuestionTopics = Array.isArray(result.aiQuestionTopics) ? result.aiQuestionTopics : [];
+                    const conversationTopics = Array.isArray(result.conversationTopics) ? result.conversationTopics : [];
                     // Update person with new profile data
                     const updated = people.map(p =>
                       p.id === person.id ? {
                         ...p,
                         analysisSummary: result.summary,
                         analysisCharacteristics: result.characteristics,
-                        analysisNextTopics: result.nextTopics,
+                        analysisNextTopics: aiQuestionTopics,
+                        analysisConversationTopics: conversationTopics,
                         analysisUpdatedAt: new Date().toISOString(),
                         analysisPostCount: relatedPosts.length,
                         analysisLatestPostAt: Math.max(...relatedPosts.map(post => post.timestamp || 0)),
-                        analysisVersion: 4,
+                        analysisVersion: 6,
                         // Update auto-extracted profile
                         personalityProfile: {
                           traits: result.personalityTraits || [],
@@ -879,6 +909,17 @@ export default function DiaryFeed() {
                     );
                     localStorage.setItem('personMentions', JSON.stringify(updated));
                     window.dispatchEvent(new Event('personMentionsUpdated'));
+
+                    const latestSuggestion = conversationTopics[0];
+                    if (latestSuggestion) {
+                      addNotification({
+                        type: 'conversation-suggestion',
+                        personId: person.id,
+                        personName: person.name,
+                        suggestion: latestSuggestion,
+                        message: `${person.name}さんへの最新の会話提案: ${latestSuggestion}`,
+                      });
+                    }
                   }
                 }
               }
@@ -925,15 +966,9 @@ export default function DiaryFeed() {
           newAiReplies = [{ id: generateId(), content: replyContent, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: personaInfo, isUser: false }];
         }
         
-        updateAndSavePosts(prev => prev.map(p => p.id === newPost.id ? { ...p, aiReplies: newAiReplies } : p));
-        newAiReplies.forEach(reply => {
-          addNotification({
-            type: 'ai-reply',
-            postId: newPost.id,
-            replyId: reply.id,
-            personaName: reply.persona?.name,
-            message: reply.content,
-          });
+        updateAndSavePosts(prev => {
+          const basePosts = prev.some((p) => p.id === newPost.id) ? prev : [newPost, ...prev];
+          return basePosts.map((p) => (p.id === newPost.id ? { ...p, aiReplies: newAiReplies } : p));
         });
         console.log('Post updated with replies:', newAiReplies);
       } else if (result.error) {
@@ -1017,12 +1052,14 @@ export default function DiaryFeed() {
           if (p.id === targetPostId) {
             const newMentions = p.mentions || [];
             const newHashtags = p.hashtags || [];
+            const mergedSuggestedMentions = mergeUnique(p.suggestedMentions, analysis.mentions).filter((m: string) => !newMentions.includes(m));
+            const mergedSuggestedHashtags = mergeUnique(p.suggestedHashtags, analysis.hashtags).filter((h: string) => !newHashtags.includes(h));
             return {
               ...p,
               mentions: newMentions,
               hashtags: newHashtags,
-              suggestedMentions: (analysis.mentions || []).filter((m: string) => !newMentions.includes(m)),
-              suggestedHashtags: (analysis.hashtags || []).filter((h: string) => !newHashtags.includes(h))
+              suggestedMentions: mergedSuggestedMentions,
+              suggestedHashtags: mergedSuggestedHashtags
             };
           }
           return p;
@@ -1091,19 +1128,14 @@ export default function DiaryFeed() {
                     if (replyPersonaName) {
                       savePersonaMemory(replyPersonaName, replyText, reply.content || reply);
                     }
-                    updateAndSavePosts(prev => prev.map(post => ({
-                      ...post,
-                      aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
-                    })));
-                    if (targetPostId) {
-                      addNotification({
-                        type: 'ai-reply',
-                        postId: targetPostId,
-                        replyId: aiReply.id,
-                        personaName: aiReply.persona?.name,
-                        message: aiReply.content,
-                      });
-                    }
+                    updateAndSavePosts(prev => prev.map(post =>
+                      post.id === targetPostId
+                        ? {
+                            ...post,
+                            aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
+                          }
+                        : post
+                    ));
                     replyIndex++;
                   }
                   setAiPreReplyingId(null);
@@ -1124,54 +1156,39 @@ export default function DiaryFeed() {
             if (personaName) {
               savePersonaMemory(personaName, replyText, replyContent);
             }
-            updateAndSavePosts(prev => prev.map(post => ({
-              ...post,
-              aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
-            })));
-            if (targetPostId) {
-              addNotification({
-                type: 'ai-reply',
-                postId: targetPostId,
-                replyId: aiReply.id,
-                personaName: aiReply.persona?.name,
-                message: aiReply.content,
-              });
-            }
+            updateAndSavePosts(prev => prev.map(post =>
+              post.id === targetPostId
+                ? {
+                    ...post,
+                    aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
+                  }
+                : post
+            ));
             removeAiTask(replyId, 'replying');
           } else {
             // JSON形式だが想定外の形式
             const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: respondingPersona };
-            updateAndSavePosts(prev => prev.map(post => ({
-              ...post,
-              aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
-            })));
-            if (targetPostId) {
-              addNotification({
-                type: 'ai-reply',
-                postId: targetPostId,
-                replyId: aiReply.id,
-                personaName: aiReply.persona?.name,
-                message: aiReply.content,
-              });
-            }
+            updateAndSavePosts(prev => prev.map(post =>
+              post.id === targetPostId
+                ? {
+                    ...post,
+                    aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
+                  }
+                : post
+            ));
             removeAiTask(replyId, 'replying');
           }
         } catch {
           // JSON解析失敗時は元のテキストを使用
           const aiReply: AIReply = { id: generateId(), content: replyContent, createdAt: new Date().toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), persona: respondingPersona };
-          updateAndSavePosts(prev => prev.map(post => ({
-            ...post,
-            aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
-          })));
-          if (targetPostId) {
-            addNotification({
-              type: 'ai-reply',
-              postId: targetPostId,
-              replyId: aiReply.id,
-              personaName: aiReply.persona?.name,
-              message: aiReply.content,
-            });
-          }
+          updateAndSavePosts(prev => prev.map(post =>
+            post.id === targetPostId
+              ? {
+                  ...post,
+                  aiReplies: findAndUpdateReply(post.aiReplies, replyId, aiReply),
+                }
+              : post
+          ));
           removeAiTask(replyId, 'replying');
         }
       } else if (result.error) {
@@ -1229,6 +1246,17 @@ export default function DiaryFeed() {
 
   return (
     <div className="space-y-4">
+      {!hasApiKey && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <div className="flex items-center justify-between gap-3">
+            <p>お知らせ: 設定 → AI設定 から API を登録してください。</p>
+            <Button size="sm" variant="outline" onClick={() => router.push('/settings/ai')}>
+              AI設定へ
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* 投稿フォーム */}
       <div className="flex gap-4 w-full">
         <div className="h-12 w-12 shrink-0 mt-2 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
