@@ -20,6 +20,7 @@ import {
 import { ChevronDown, ChevronUp, Send, Loader2, Flower, MapPin, ChefHat, Heart, Film, Smile, Leaf, Activity, Star, Coffee, ArrowLeft, MoreVertical, Trash2, Edit2 } from 'lucide-react';
 import { generateDiaryReplyAction } from '@/app/actions';
 import RichTextarea from '@/components/rich-textarea';
+import { AiReplyLoading } from '@/components/ai-reply-loading';
 import { extractPersonMentions, getExistingPeople, findPersonByName, addPersonMention } from '@/lib/personMentions';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { DiaryPost, AIReply } from '@/lib/types';
@@ -147,10 +148,11 @@ function ReplyThread({ reply, onReply, aiReplying, aiPreReplying, t, highlighted
         </>
       )}
       {(aiReplying || aiPreReplying) && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin" />
-          {aiPreReplying ? `${t('aiName')} ${t('typing')}` : t('aiReplying')}
-        </div>
+        <AiReplyLoading
+          isPreparing={aiPreReplying}
+          preparingLabel={`${t('aiName')} ${t('typing')}`}
+          waitingLabel={t('aiReplying')}
+        />
       )}
     </div>
   );

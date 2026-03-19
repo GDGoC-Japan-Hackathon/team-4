@@ -21,6 +21,7 @@ import { savePersonaMemory } from '@/lib/persona-memory';
 import { extractPersonMentions, getExistingPeople, findPersonByName, addPersonMention } from '@/lib/personMentions';
 import { addNotification } from '@/lib/notifications';
 import RichTextarea from '@/components/rich-textarea';
+import { AiReplyLoading } from '@/components/ai-reply-loading';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { DiaryPost, AIReply } from '@/lib/types';
 
@@ -224,10 +225,11 @@ function ReplyThread({
 
       {/* AIが返信中 */}
       {(aiReplying || aiPreReplying) && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin" />
-          {aiPreReplying ? `${t('aiName')} ${t('typing')}` : t('aiReplying')}
-        </div>
+        <AiReplyLoading
+          isPreparing={aiPreReplying}
+          preparingLabel={`${t('aiName')} ${t('typing')}`}
+          waitingLabel={t('aiReplying')}
+        />
       )}
     </div>
   );
@@ -489,10 +491,11 @@ function PostCard({
 
       {/* AIが返信中 */}
       {(aiReplying || aiPreReplying) && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin" />
-          {aiPreReplying ? `${t('aiName')} ${t('typing')}` : t('aiReplying')}
-        </div>
+        <AiReplyLoading
+          isPreparing={aiPreReplying}
+          preparingLabel={`${t('aiName')} ${t('typing')}`}
+          waitingLabel={t('aiReplying')}
+        />
       )}
 
       {/* 返信入力 */}
