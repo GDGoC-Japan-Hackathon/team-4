@@ -1,17 +1,20 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Bot, FileDown, FileUp, Lock, User, Users } from 'lucide-react';
-import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
+import { Bot, FileDown, FileUp, Globe, Lock, User, Users } from 'lucide-react';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { getApiKeyStatusAction } from '@/app/actions';
 import ApiKeyForm from '@/components/api-key-form';
 import UserNameForm from '@/components/user-name-form';
 import ResetDataForm from '@/components/reset-data-form';
 import HiddenPeopleManager from '@/components/hidden-people-manager';
-import AIPersonasManager from '@/components/ai-personas-manager';
+import LocaleSwitcher from '@/components/locale-switcher';
+import type { Locale } from '@/lib/locales';
 
 export default async function SettingsPage() {
   const t = await getTranslations('settings');
   const hasKey = await getApiKeyStatusAction();
+  const locale = (await getLocale()) as Locale;
 
   return (
     <div className="mx-auto w-full max-w-3xl">
@@ -52,10 +55,24 @@ export default async function SettingsPage() {
             <CardTitle className="flex items-center gap-2">
               <Bot /> AI Personas
             </CardTitle>
-            <CardDescription>AIが返信するペルソナの編集</CardDescription>
+            <CardDescription>{t('aiPersonasDesc')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <AIPersonasManager showHeader={false} />
+            <Button asChild variant="outline">
+              <Link href="/settings/ai-personas">{t('aiPersonasManage')}</Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Globe /> {t('languageSettings')}
+            </CardTitle>
+            <CardDescription>{t('languageSettingsDesc')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <LocaleSwitcher currentLocale={locale} />
           </CardContent>
         </Card>
 
