@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { Home, Settings, BookMarked, BotMessageSquare, Users } from 'lucide-react';
+import { Home, Settings, BookMarked } from 'lucide-react';
 import {
   SidebarHeader,
   SidebarMenu,
@@ -28,8 +28,6 @@ export default function AppSidebar() {
 
   const menuItems = [
     { href: '/dashboard', label: t('home'), icon: Home },
-    { href: '/people', label: t('people'), icon: Users },
-    { href: '/ai', label: 'AI', icon: BotMessageSquare },
     { href: '/notes', label: tNotes('title'), icon: BookMarked },
     { href: '/settings', label: t('settings'), icon: Settings },
   ];
