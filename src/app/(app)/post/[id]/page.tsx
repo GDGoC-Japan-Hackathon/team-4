@@ -11,7 +11,13 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { use } from 'react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, ChevronUp, Send, Loader2, Flower, MapPin, ChefHat, Heart, Film, Smile, Leaf, Activity, Star, Coffee, ArrowLeft, Check, X } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { ChevronDown, ChevronUp, Send, Loader2, Flower, MapPin, ChefHat, Heart, Film, Smile, Leaf, Activity, Star, Coffee, ArrowLeft, MoreVertical, Trash2, Edit2 } from 'lucide-react';
 import { generateDiaryReplyAction } from '@/app/actions';
 import RichTextarea from '@/components/rich-textarea';
 import { extractPersonMentions, getExistingPeople, findPersonByName, addPersonMention } from '@/lib/personMentions';
@@ -160,6 +166,12 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
   const [replyText, setReplyText] = useState('');
   const [isReplying, setIsReplying] = useState(false);
   const [highlightedReplyId, setHighlightedReplyId] = useState<string | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editText, setEditText] = useState('');
+  const [editMentions, setEditMentions] = useState<string[]>([]);
+  const [editHashtags, setEditHashtags] = useState<string[]>([]);
+  const [editSugMentions, setEditSugMentions] = useState<string[]>([]);
+  const [editSugHashtags, setEditSugHashtags] = useState<string[]>([]);
   
   
   const [pendingMentions, setPendingMentions] = useState<string[]>([]);
@@ -176,6 +188,15 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
       setPost(found || null);
     }
   }, [id]);
+
+  useEffect(() => {
+    if (!post) return;
+    setEditText(post.content);
+    setEditMentions(post.mentions || []);
+    setEditHashtags(post.hashtags || []);
+    setEditSugMentions((post.suggestedMentions || []).filter(m => !(post.mentions || []).includes(m)));
+    setEditSugHashtags((post.suggestedHashtags || []).filter(h => !(post.hashtags || []).includes(h)));
+  }, [post?.id]);
 
   useEffect(() => {
     const replyId = searchParams.get('replyId');
@@ -293,6 +314,41 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
         };
       }
     });
+  };
+
+  const handleEditSave = () => {
+    if (!post || !editText.trim()) return;
+    updatePostState(prev => ({
+      ...prev,
+      content: editText.trim(),
+      mentions: editMentions,
+      hashtags: editHashtags,
+      suggestedMentions: editSugMentions,
+      suggestedHashtags: editSugHashtags,
+    }));
+    setIsEditing(false);
+  };
+
+  const handleEditCancel = () => {
+    if (!post) return;
+    setEditText(post.content);
+    setEditMentions(post.mentions || []);
+    setEditHashtags(post.hashtags || []);
+    setEditSugMentions((post.suggestedMentions || []).filter(m => !(post.mentions || []).includes(m)));
+    setEditSugHashtags((post.suggestedHashtags || []).filter(h => !(post.hashtags || []).includes(h)));
+    setIsEditing(false);
+  };
+
+  const handleDeletePost = () => {
+    if (!post) return;
+    const saved = localStorage.getItem('diaryPosts');
+    if (saved) {
+      const posts: DiaryPost[] = JSON.parse(saved);
+      const next = posts.filter((p) => p.id !== post.id);
+      saveStoredPosts(next);
+    }
+    window.dispatchEvent(new Event(POSTS_UPDATED_EVENT));
+    router.push('/dashboard');
   };
 
   
@@ -568,56 +624,124 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
             </Avatar>
           )}
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold">
-                {post.isAiPost ? (post.persona?.name || t('aiName')) : 'You'}
-              </span>
-              <span className="text-sm text-muted-foreground">{formatTime(post.timestamp)}</span>
-            </div>
-            <p className="mt-2 text-base leading-relaxed whitespace-pre-wrap">{renderHighlighted(post.content)}</p>
-            {((post.mentions?.length ?? 0) > 0 || (post.hashtags?.length ?? 0) > 0 || (post.suggestedMentions?.length ?? 0) > 0 || (post.suggestedHashtags?.length ?? 0) > 0) && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {post.mentions?.map(mention => (
-                  <button 
-                    key={`m-${mention}`}
-                    onClick={(e) => { e.stopPropagation(); handlePersonNav(mention); }}
-                    className="text-sm bg-blue-50 text-blue-700 rounded px-2 py-1 hover:bg-blue-100"
-                    title="詳細を見る"
-                  >
-                    @{mention}
-                  </button>
-                ))}
-                {post.hashtags?.map(tag => (
-                  <button 
-                    key={`h-${tag}`}
-                    onClick={(e) => { e.stopPropagation(); router.push('/notes/' + tag); }}
-                    className="text-sm bg-green-50 text-green-700 rounded px-2 py-1 hover:bg-green-100"
-                    title="ノートを見る"
-                  >
-                    #{tag}
-                  </button>
-                ))}
-                {post.suggestedMentions?.filter(m => !(post.mentions || []).includes(m)).map(mention => (
-                  <button 
-                    key={`sug-m-${mention}`}
-                    onClick={(e) => { e.stopPropagation(); handleApproveTag('mention', mention); }}
-                    className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-pointer hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition-colors"
-                    title="クリックで採用"
-                  >
-                    @{mention}
-                  </button>
-                ))}
-                {post.suggestedHashtags?.filter(h => !(post.hashtags || []).includes(h)).map(tag => (
-                  <button 
-                    key={`sug-h-${tag}`}
-                    onClick={(e) => { e.stopPropagation(); handleApproveTag('hashtag', tag); }}
-                    className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-pointer hover:bg-green-50 hover:text-green-700 hover:border-green-200 transition-colors"
-                    title="クリックで採用"
-                  >
-                    #{tag}
-                  </button>
-                ))}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold">
+                  {post.isAiPost ? (post.persona?.name || t('aiName')) : 'You'}
+                </span>
+                <span className="text-sm text-muted-foreground">{formatTime(post.timestamp)}</span>
               </div>
+              {!post.isAiPost && !isEditing && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => setIsEditing(true)}>
+                      <Edit2 className="mr-2 h-4 w-4" />
+                      編集
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleDeletePost} className="text-destructive">
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      削除
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </div>
+            {isEditing ? (
+              <div className="mt-3 space-y-2">
+                <RichTextarea
+                  value={editText}
+                  onChange={setEditText}
+                  placeholder={t('placeholder')}
+                  rows={4}
+                  className="w-full"
+                />
+                <div className="border rounded-md p-3 bg-muted/30">
+                  <p className="text-xs font-semibold mb-2">タグの編集 (クリックで採用/未採用の切り替え)</p>
+                  <div className="flex flex-wrap gap-2">
+                    {editMentions.map(m => (
+                      <button key={'em-' + m} onClick={() => { setEditMentions(p => p.filter(x => x !== m)); setEditSugMentions(p => [...p, m]); }} className="text-sm bg-blue-50 text-blue-700 border border-blue-200 rounded px-2 py-1">
+                        @{m} ×
+                      </button>
+                    ))}
+                    {editHashtags.map(h => (
+                      <button key={'eh-' + h} onClick={() => { setEditHashtags(p => p.filter(x => x !== h)); setEditSugHashtags(p => [...p, h]); }} className="text-sm bg-green-50 text-green-700 border border-green-200 rounded px-2 py-1">
+                        #{h} ×
+                      </button>
+                    ))}
+                    {editSugMentions.map(m => (
+                      <button key={'esm-' + m} onClick={() => { setEditSugMentions(p => p.filter(x => x !== m)); setEditMentions(p => [...p, m]); }} className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 opacity-60 hover:opacity-100">
+                        @{m} +
+                      </button>
+                    ))}
+                    {editSugHashtags.map(h => (
+                      <button key={'esh-' + h} onClick={() => { setEditSugHashtags(p => p.filter(x => x !== h)); setEditHashtags(p => [...p, h]); }} className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 opacity-60 hover:opacity-100">
+                        #{h} +
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex gap-2 justify-end">
+                  <Button size="sm" variant="outline" onClick={handleEditCancel}>
+                    キャンセル
+                  </Button>
+                  <Button size="sm" onClick={handleEditSave}>
+                    保存
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <p className="mt-2 text-base leading-relaxed whitespace-pre-wrap">{renderHighlighted(post.content)}</p>
+                {((post.mentions?.length ?? 0) > 0 || (post.hashtags?.length ?? 0) > 0 || (post.suggestedMentions?.length ?? 0) > 0 || (post.suggestedHashtags?.length ?? 0) > 0) && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {post.mentions?.map(mention => (
+                      <button 
+                        key={`m-${mention}`}
+                        onClick={(e) => { e.stopPropagation(); handlePersonNav(mention); }}
+                        className="text-sm bg-blue-50 text-blue-700 rounded px-2 py-1 hover:bg-blue-100"
+                        title="詳細を見る"
+                      >
+                        @{mention}
+                      </button>
+                    ))}
+                    {post.hashtags?.map(tag => (
+                      <button 
+                        key={`h-${tag}`}
+                        onClick={(e) => { e.stopPropagation(); router.push('/notes/' + tag); }}
+                        className="text-sm bg-green-50 text-green-700 rounded px-2 py-1 hover:bg-green-100"
+                        title="ノートを見る"
+                      >
+                        #{tag}
+                      </button>
+                    ))}
+                    {post.suggestedMentions?.filter(m => !(post.mentions || []).includes(m)).map(mention => (
+                      <button 
+                        key={`sug-m-${mention}`}
+                        onClick={(e) => { e.stopPropagation(); handleApproveTag('mention', mention); }}
+                        className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-pointer hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition-colors"
+                        title="クリックで採用"
+                      >
+                        @{mention}
+                      </button>
+                    ))}
+                    {post.suggestedHashtags?.filter(h => !(post.hashtags || []).includes(h)).map(tag => (
+                      <button 
+                        key={`sug-h-${tag}`}
+                        onClick={(e) => { e.stopPropagation(); handleApproveTag('hashtag', tag); }}
+                        className="text-sm bg-gray-100 text-gray-600 border border-gray-300 rounded px-2 py-1 cursor-pointer hover:bg-green-50 hover:text-green-700 hover:border-green-200 transition-colors"
+                        title="クリックで採用"
+                      >
+                        #{tag}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
