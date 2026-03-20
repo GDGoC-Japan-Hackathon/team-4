@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ChevronDown, ChevronUp, Send, Loader2, Flower, Compass, ChefHat, Cat, Film, Smile, Leaf, Activity, Star, Coffee, MoreVertical, Trash2, Edit2, Tags } from 'lucide-react';
 import { generateDiaryReplyAction, analyzeDiaryTermsAction, getApiKeyStatusAction } from '@/app/actions';
+import { API_KEY_REQUIRED_MESSAGE } from '@/lib/api-constants';
 import { savePersonaMemory } from '@/lib/persona-memory';
 import { extractPersonMentions, getExistingPeople, findPersonByName, addPersonMention } from '@/lib/personMentions';
 import { addNotification } from '@/lib/notifications';
@@ -589,6 +590,12 @@ export default function DiaryFeed() {
     return () => window.removeEventListener('focus', checkApiKeyStatus);
   }, []);
 
+  const checkApiKeyError = (error: string | undefined) => {
+    if (error?.includes(API_KEY_REQUIRED_MESSAGE) || error?.includes('API key') || error?.includes('Settings')) {
+      setHasApiKey(false);
+    }
+  };
+
   const syncPersonMentionsWithPosts = (latestPosts: DiaryPost[]) => {
     try {
       const storedPeople = localStorage.getItem('personMentions');
@@ -813,6 +820,7 @@ export default function DiaryFeed() {
 
     // AI抽出タスクを非同期で開始
     analyzeDiaryTermsAction(postTextCopy, locale).then(analysis => {
+      if (analysis?.error) checkApiKeyError(analysis.error);
       if (analysis && !analysis.error) {
         updateAndSavePosts(prev => prev.map(p => {
           if (p.id === newPost.id) {
@@ -876,7 +884,8 @@ export default function DiaryFeed() {
                   // Dynamically import the action function
                   const { generatePersonSummaryAction } = await import('@/app/actions');
                   const result = await generatePersonSummaryAction(person, relatedPosts, locale);
-                  
+
+                  if (result?.error) checkApiKeyError(result.error);
                   if (result && !result.error) {
                     const aiQuestionTopics = Array.isArray(result.aiQuestionTopics) ? result.aiQuestionTopics : [];
                     const conversationTopics = Array.isArray(result.conversationTopics) ? result.conversationTopics : [];
@@ -973,6 +982,7 @@ export default function DiaryFeed() {
         console.log('Post updated with replies:', newAiReplies);
       } else if (result.error) {
         console.error('API Error:', result.error);
+        checkApiKeyError(result.error);
       }
     } catch (error) {
       console.error('Failed to generate reply:', error);
@@ -1047,6 +1057,7 @@ export default function DiaryFeed() {
     
     // AI抽出タスクを非同期で開始（返信文も対象）
     analyzeDiaryTermsAction(replyText, locale).then(analysis => {
+      if (analysis?.error) checkApiKeyError(analysis.error);
       if (analysis && !analysis.error) {
         updateAndSavePosts(prev => prev.map(p => {
           if (p.id === targetPostId) {
@@ -1193,6 +1204,7 @@ export default function DiaryFeed() {
         }
       } else if (result.error) {
         console.error('API Error:', result.error);
+        checkApiKeyError(result.error);
         removeAiTask(replyId, 'replying');
       }
     } catch (error) {

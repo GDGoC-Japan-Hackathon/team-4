@@ -5,7 +5,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
 
 export const metadata: Metadata = {
-  title: 'Recall & Connect',
+  title: 'Rallino',
   description: 'Log conversations and get AI-powered topic suggestions.',
 };
 

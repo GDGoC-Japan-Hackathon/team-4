@@ -137,13 +137,7 @@ const AI_SETTING_GUIDE = `基本情報
 
 「」
 
-「」
-
-容姿の特徴
-
-髪の色：
-
-瞳の色：`;
+「」`;
 
 type AIPersonasManagerProps = {
   showHeader?: boolean;

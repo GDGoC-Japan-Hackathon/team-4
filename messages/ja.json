@@ -73,7 +73,7 @@
     "post": "投稿",
     "posting": "投稿中...",
     "aiReplying": "AIが返信中...",
-    "aiName": "Recall AI",
+    "aiName": "Rallino AI",
     "typing": "が入力中です...",
     "noApiKey": "AIの返信にはSettingsでAPIキーを設定してください。",
     "replyPlaceholder": "返信する...",
