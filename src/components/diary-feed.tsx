@@ -1267,8 +1267,8 @@ export default function DiaryFeed() {
             value={text}
             onChange={setText}
             placeholder={t('placeholder')}
-            rows={8}
-            className="w-full"
+            rows={4}
+            className="w-full min-h-[96px] md:min-h-[192px]"
             submitOnEnter
             onSubmit={handlePost}
           />
