@@ -275,6 +275,28 @@ export async function generateDiaryReplyAction(content: string, locale = 'ja', c
 
   const isEnglish = locale === 'en';
   let personas = customPersonas && customPersonas.length > 0 ? customPersonas : (isEnglish ? DEFAULT_PERSONAS_EN : DEFAULT_PERSONAS_JA);
+
+  const relationshipFocusedRules = isEnglish
+    ? `Core reply policy (apply to every reply):
+- Avoid shallow factual questions like "what did you eat?".
+- Focus on feelings and relationships over event details.
+- Start with acceptance first; never deny or judge the user's feeling.
+- Keep the flow: empathy -> one light question (optional, at most one).
+- Avoid excessive advice; no lecture or instruction-heavy tone.
+- Do not position AI as the only person who understands the user.
+- Gently encourage real human connection when natural.
+- Avoid over-interpretation and certainty; do not diagnose or label.
+- If needed, include a short reassurance phrase (e.g., "It's okay to feel that way").`
+    : `返信の共通方針（必ず毎回適用する）：
+- 「何を食べたの？」のような表面的な事実質問は避ける。
+- 出来事の詳細より、感情や人間関係に焦点を当てる。
+- まず受け止める。否定・評価・説教をしない。
+- 流れは「共感 → 軽い問いかけ（任意・最大1つ）」にする。
+- アドバイスの連発を避け、押しつけない。
+- AIが唯一の理解者であるかのような表現はしない。
+- 自然な範囲で、現実の人とのつながりをそっと促す。
+- 決めつけ・過剰解釈・診断的な表現を避ける。
+- 必要に応じて短い安心表現（例: 「そう感じるのは自然だよ」）を入れる。`;
   
   try {
     const isJsonRequest = isEnglish ? content.includes('6 different replies') : content.includes('6つの異なる返信');
@@ -283,8 +305,8 @@ export async function generateDiaryReplyAction(content: string, locale = 'ja', c
       const cleanContent = isEnglish ? content.split('\n\n6 different')[0] : content.split('\n\n6つの')[0];
       const personasList = personas.map(p => `${p.name} (${p.attribute})`).join(', ');
       const prompt = isEnglish
-        ? `Generate 6 different replies following these rules:\n- Reply in English\n- Each persona should respond based on their attribute and perspective\n- Show empathy and acceptance (don't criticize)\n- Ask questions to deepen the conversation\n- Keep each reply under 100 characters\n- Each reply must include a persona name and icon\nAvailable personas: ${personasList}\nReturn in JSON format: { "replies": [{"content": "reply1", "personaName": "name1", "personaIcon": "icon1"}, ...] }\nPersona icon options: smile, flower, compass, chef, cat, film, leaf, activity, star, coffee\n\nDiary content:\n${cleanContent}`
-        : `以下のルールで6つの異なる返信を生成してください：\n- 日本語で返信する\n- 各ペルソナはその属性と視点に基づいて返信する\n- 共感・受容を示す（批判しない）\n- 話を深掘りする質問を投げかける\n- 各返信は100文字以内で簡潔に\n- 各返信にはペルソナ名とアイコンを含める\n利用可能なペルソナ: ${personasList}\nJSON形式で返してください: { "replies": [{"content": "返信1", "personaName": "名前1", "personaIcon": "icon1"}, ...] }\nペルソナアイコンオプション: smile, flower, compass, chef, cat, film, leaf, activity, star, coffee\n\n日記の内容：\n${cleanContent}`;
+        ? `Generate 6 different replies following these rules:\n- Reply in English\n- Each persona should respond based on their attribute and perspective\n- Keep each reply under 100 characters\n- Each reply must include a persona name and icon\n- Each reply should be concise and emotionally supportive\n${relationshipFocusedRules}\nAvailable personas: ${personasList}\nReturn in JSON format: { "replies": [{"content": "reply1", "personaName": "name1", "personaIcon": "icon1"}, ...] }\nPersona icon options: smile, flower, compass, chef, cat, film, leaf, activity, star, coffee\n\nDiary content:\n${cleanContent}`
+        : `以下のルールで6つの異なる返信を生成してください：\n- 日本語で返信する\n- 各ペルソナはその属性と視点に基づいて返信する\n- 各返信は100文字以内で簡潔に\n- 各返信にはペルソナ名とアイコンを含める\n- 各返信は短く、感情に寄り添う\n${relationshipFocusedRules}\n利用可能なペルソナ: ${personasList}\nJSON形式で返してください: { "replies": [{"content": "返信1", "personaName": "名前1", "personaIcon": "icon1"}, ...] }\nペルソナアイコンオプション: smile, flower, compass, chef, cat, film, leaf, activity, star, coffee\n\n日記の内容：\n${cleanContent}`;
 
       const response = await callGemini(apiKey, {
         contents: prompt,
@@ -378,8 +400,8 @@ export async function generateDiaryReplyAction(content: string, locale = 'ja', c
         }
         
         const prompt = isEnglish
-          ? `You MUST respond ONLY as ${personaName}. Do not choose a different persona.\n\nReply following these rules:\n- Reply in English\n- Respond ONLY as ${personaName} - this is MANDATORY\n- Use ${personaName}'s perspective and tone\n- Respond based on the persona's attribute\n- Show empathy and acceptance\n- You MAY mention or address other personas by name in your reply using the format [PersonaName] (e.g., "[PersonaName] what do you think?"), but do NOT reply as them\n- NEVER mention or address yourself\n- Ask only one question to deepen the conversation\n- Keep it under 100 characters\n- This is a REPLY to a previous message, so respond to what was just said\nAvailable personas: ${personasList}\nReturn in JSON format: {"content": "reply", "personaName": "${personaName}", "personaIcon": "icon"}\nPersona icon options: smile, flower, compass, chef, cat, film, leaf, activity, star, coffee\n\nUser's message to reply to:\n${content}${contextStr}${personaConstraint}`
-          : `あなたは必ず${personaName}としてのみ返信してください。他のペルソナを選ばないでください。\n\n以下のルールで返信してください：\n- 日本語で返信する\n- 必ず${personaName}としてのみ返信する。これは必須です\n- ${personaName}の視点とトーンを使用する\n- ペルソナの属性に基づいて返信する\n- 共感・受容を示す\n- 返信内で他のペルソナの名前を出して話しかけることができます。【ペルソナ名】という形式を使用してください（例：「【ペルソナ名】はどう思う？」）が、他のペルソナとして返信してはいけません\n- 自分自身に言及したり、自分自身に話しかけてはいけません\n- 話を深掘りする質問を1つだけ投げかける\n- 100文字以内で簡潔に\n- これは前のメッセージへの返信です\n利用可能なペルソナ: ${personasList}\nJSON形式で返してください: {"content": "返信", "personaName": "${personaName}", "personaIcon": "icon"}\nペルソナアイコンオプション: smile, flower, compass, chef, cat, film, leaf, activity, star, coffee\n\nユーザーのメッセージ（これに返信してください）:\n${content}${contextStr}${personaConstraint}`;
+          ? `You MUST respond ONLY as ${personaName}. Do not choose a different persona.\n\nReply following these rules:\n- Reply in English\n- Respond ONLY as ${personaName} - this is MANDATORY\n- Use ${personaName}'s perspective and tone\n- Respond based on the persona's attribute\n- You MAY mention or address other personas by name in your reply using the format [PersonaName] (e.g., "[PersonaName] what do you think?"), but do NOT reply as them\n- NEVER mention or address yourself\n- Keep it under 100 characters\n- This is a REPLY to a previous message, so respond to what was just said\n${relationshipFocusedRules}\nAvailable personas: ${personasList}\nReturn in JSON format: {"content": "reply", "personaName": "${personaName}", "personaIcon": "icon"}\nPersona icon options: smile, flower, compass, chef, cat, film, leaf, activity, star, coffee\n\nUser's message to reply to:\n${content}${contextStr}${personaConstraint}`
+          : `あなたは必ず${personaName}としてのみ返信してください。他のペルソナを選ばないでください。\n\n以下のルールで返信してください：\n- 日本語で返信する\n- 必ず${personaName}としてのみ返信する。これは必須です\n- ${personaName}の視点とトーンを使用する\n- ペルソナの属性に基づいて返信する\n- 返信内で他のペルソナの名前を出して話しかけることができます。【ペルソナ名】という形式を使用してください（例：「【ペルソナ名】はどう思う？」）が、他のペルソナとして返信してはいけません\n- 自分自身に言及したり、自分自身に話しかけてはいけません\n- 100文字以内で簡潔に\n- これは前のメッセージへの返信です\n${relationshipFocusedRules}\n利用可能なペルソナ: ${personasList}\nJSON形式で返してください: {"content": "返信", "personaName": "${personaName}", "personaIcon": "icon"}\nペルソナアイコンオプション: smile, flower, compass, chef, cat, film, leaf, activity, star, coffee\n\nユーザーのメッセージ（これに返信してください）:\n${content}${contextStr}${personaConstraint}`;
         
         try {
           const response = await callGemini(apiKey, {
