@@ -6,7 +6,7 @@
 
 コマンドは **この README があるディレクトリ（プロジェクトルート）** で実行します。
 
-- 例: `/Users/tomo/Desktop/gitクローン/team-4`
+- 例: `/Users/Desktop/gitクローン/team-4`
 
 ## セットアップ
 
