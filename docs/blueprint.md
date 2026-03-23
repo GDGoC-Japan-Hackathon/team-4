@@ -1,4 +1,4 @@
-# **App Name**: Recall & Connect
+# **App Name**: Rallino
 
 ## Core Features:
 

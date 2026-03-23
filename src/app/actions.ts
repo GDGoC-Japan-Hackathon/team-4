@@ -3,6 +3,7 @@
 import type { Conversation, Person, DiaryPost, Note, PersonMention, AIReply } from '@/lib/types';
 import { cookies } from 'next/headers';
 import { GoogleGenAI, Type } from '@google/genai';
+import { getApiKey, isApiKeyError, API_KEY_REQUIRED_MESSAGE } from '@/lib/gemini-api';
 
 const MODELS = ['gemini-2.5-flash'];
 
@@ -52,10 +53,6 @@ async function callGemini(apiKey: string, params: { contents: string; config?: o
   throw new Error('All models unavailable. Please try again later.');
 }
 
-async function getApiKey() {
-  const cookieStore = await cookies();
-  return cookieStore.get('gemini_api_key')?.value;
-}
 
 async function getUserName() {
   const cookieStore = await cookies();
@@ -237,8 +234,7 @@ export async function generateInitialPostsAction(locale = 'ja') {
 }
 
 export async function generateInitialDummyRepliesAction(locale = 'ja') {
-  const apiKey = await getApiKey();
-  if (!apiKey) return { replies: [] };
+  const { key: apiKey, isFallback } = await getApiKey();
 
   const language = locale === 'en' ? 'English' : '日本語';
   const prompt = locale === 'en' 
@@ -261,17 +257,16 @@ export async function generateInitialDummyRepliesAction(locale = 'ja') {
     });
     const parsed = JSON.parse(response.text ?? '{}');
     return { replies: parsed.replies ?? [] };
-  } catch (e: any) {
+  } catch (e: unknown) {
+    if (isFallback && isApiKeyError(e)) {
+      return { replies: [] };
+    }
     return { replies: [] };
   }
 }
 
 export async function generateDiaryReplyAction(content: string, locale = 'ja', conversationContext?: { originalPost: string; previousReplies: Array<{ persona: string; content: string }> }, respondingPersonaName?: string, customPersonas?: any[]) {
-  const apiKey = await getApiKey();
-  if (!apiKey) {
-    console.error('No API key found');
-    return { reply: '', error: 'Missing API key.' };
-  }
+  const { key: apiKey, isFallback } = await getApiKey();
 
   const isEnglish = locale === 'en';
   let personas = customPersonas && customPersonas.length > 0 ? customPersonas : (isEnglish ? DEFAULT_PERSONAS_EN : DEFAULT_PERSONAS_JA);
@@ -443,16 +438,17 @@ export async function generateDiaryReplyAction(content: string, locale = 'ja', c
         return { reply: '', error: 'No replies generated' };
       }
     }
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error('Error in generateDiaryReplyAction:', e);
-    return { reply: '', error: e.message };
+    if (isFallback && isApiKeyError(e)) {
+      return { reply: '', error: API_KEY_REQUIRED_MESSAGE };
+    }
+    return { reply: '', error: (e as Error).message };
   }
 }
 
 export async function translateTextAction(text: string, locale: string) {
-  const apiKey = await getApiKey();
-
-  if (!apiKey) return { error: 'Missing API key.' };
+  const { key: apiKey, isFallback } = await getApiKey();
 
   const language = locale === 'en' ? 'English' : '日本語';
 
@@ -461,17 +457,16 @@ export async function translateTextAction(text: string, locale: string) {
       contents: `Translate the following text to ${language}. Output only the translated text, nothing else.\n\n${text}`,
     });
     return { text: response.text?.trim() ?? '' };
-  } catch (e: any) {
-    return { error: e.message };
+  } catch (e: unknown) {
+    if (isFallback && isApiKeyError(e)) {
+      return { error: API_KEY_REQUIRED_MESSAGE };
+    }
+    return { error: (e as Error).message };
   }
 }
 
 export async function generatePersonSummaryAction(person: PersonMention, posts: DiaryPost[], locale = 'ja') {
-  const apiKey = await getApiKey();
-
-  if (!apiKey) {
-    return { error: 'Missing API key. Please set your Gemini API key in Settings.' };
-  }
+  const { key: apiKey, isFallback } = await getApiKey();
 
   const isEnglish = locale === 'en';
   const now = Date.now();
@@ -588,9 +583,12 @@ export async function generatePersonSummaryAction(person: PersonMention, posts: 
       aiQuestionTopics,
       conversationTopics,
     };
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error('Error generating person summary:', e);
-    return { error: e.message };
+    if (isFallback && isApiKeyError(e)) {
+      return { error: API_KEY_REQUIRED_MESSAGE };
+    }
+    return { error: (e as Error).message };
   }
 }
 
@@ -617,10 +615,7 @@ export async function createNoteFromPostsAction(posts: DiaryPost[]): Promise<Not
 }
 
 export async function analyzeDiaryTermsAction(content: string, locale = 'ja') {
-  const apiKey = await getApiKey();
-  if (!apiKey) {
-    return { mentions: [], hashtags: [], error: 'Missing API key.' };
-  }
+  const { key: apiKey, isFallback } = await getApiKey();
 
   const prompt = locale === 'en'
     ? `Analyze the following diary text.
@@ -670,9 +665,12 @@ ${content}`;
       mentions: parsed.mentions || [],
       hashtags: parsed.hashtags || [],
     };
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error('Error analyzing terms:', e);
-    return { mentions: [], hashtags: [], error: e.message };
+    if (isFallback && isApiKeyError(e)) {
+      return { mentions: [], hashtags: [], error: API_KEY_REQUIRED_MESSAGE };
+    }
+    return { mentions: [], hashtags: [], error: (e as Error).message };
   }
 }
 

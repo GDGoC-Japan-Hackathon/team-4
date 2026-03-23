@@ -1,8 +1,8 @@
 'use server';
 
 import type { DiaryPost } from '@/lib/types';
-import { cookies } from 'next/headers';
 import { GoogleGenAI, Type } from '@google/genai';
+import { getApiKey, isApiKeyError, API_KEY_REQUIRED_MESSAGE } from '@/lib/gemini-api';
 
 const MODELS = ['gemini-2.5-flash'];
 
@@ -26,17 +26,8 @@ async function callGemini(apiKey: string, params: { contents: string; config?: o
   throw new Error('All models unavailable. Please try again later.');
 }
 
-async function getApiKey() {
-  const cookieStore = await cookies();
-  return cookieStore.get('gemini_api_key')?.value;
-}
-
 export async function generateHashtagSummaryAction(hashtag: string, posts: DiaryPost[], locale: string = 'ja') {
-  const apiKey = await getApiKey();
-
-  if (!apiKey) {
-    return { error: 'Missing API key. Please set your Gemini API key in Settings.' };
-  }
+  const { key: apiKey, isFallback } = await getApiKey();
 
   const isEnglish = locale === 'en';
   const now = Date.now();
@@ -88,8 +79,11 @@ export async function generateHashtagSummaryAction(hashtag: string, posts: Diary
     });
     const text = response.text?.trim() ?? '{}';
     return JSON.parse(text);
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error('Error generating hashtag summary:', e);
-    return { error: e.message };
+    if (isFallback && isApiKeyError(e)) {
+      return { error: API_KEY_REQUIRED_MESSAGE };
+    }
+    return { error: (e as Error).message };
   }
 }

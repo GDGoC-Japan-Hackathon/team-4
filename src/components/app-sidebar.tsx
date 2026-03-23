@@ -47,7 +47,7 @@ export default function AppSidebar() {
       <SidebarHeader>
         <div className="inline-flex items-center gap-2">
           <span className="font-headline text-lg font-semibold text-sidebar-foreground">
-            ラリノ
+            Rallino
           </span>
         </div>
       </SidebarHeader>
@@ -77,7 +77,7 @@ export default function AppSidebar() {
       <SidebarFooter>
         <Separator className="my-2 bg-sidebar-border" />
         <div className="p-2 text-sm text-sidebar-foreground/70">
-          <p>&copy; 2026 Recall & Connect</p>
+          <p>&copy; 2026 Rallino</p>
         </div>
       </SidebarFooter>
     </>
